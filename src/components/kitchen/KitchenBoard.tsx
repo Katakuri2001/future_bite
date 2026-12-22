@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRealtime } from "@/lib/useRealtime";
-import type { KitchenOrder, OrderStatus } from "@/lib/types";
+import type { KitchenOrder } from "@/lib/types";
 
 function formatElapsed(seconds: number): string {
   const m = Math.floor(seconds / 60);

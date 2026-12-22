@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Image from "next/image";
-import { ArrowRight, Clock, Leaf, Wheat, CircleAlert } from "lucide-react";
+import { ArrowRight, Clock, CircleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Navigation from "@/components/marketing/Navigation";
 import Footer from "@/components/marketing/Footer";
@@ -43,7 +43,6 @@ export default async function MenuItemPage({ params }: PageProps) {
     .filter((i: any) => i.categorySlug === item.categorySlug && i.id !== item.id)
     .slice(0, 3);
 
-  const category = item.category;
 
   return (
     <MotionProvider>

@@ -56,7 +56,7 @@ export interface DisplayStats extends AnalyticsStats {
  */
 export function displayStats(
   stats: AnalyticsStats | null,
-  error: string | null
+  _error: string | null
 ): DisplayStats {
   if (!stats) {
     return { ...EMPTY_STATS, stale: true };

@@ -79,6 +79,7 @@ export default function LoginPage() {
         <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "radial-gradient(circle at 2px 2px, rgba(201,169,110,0.15) 1px, transparent 0)", backgroundSize: "40px 40px" }} />
         <div className="relative z-10 flex flex-col justify-between p-16">
           <div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/future_bite_logo.jpeg" alt="FutureBite" className="h-10 w-auto object-contain mb-8" />
             <p className="text-label mb-4">Enterprise Access</p>
             <h1 className="text-display-lg text-ivory max-w-md">Dining,<br />Reimagined.</h1>

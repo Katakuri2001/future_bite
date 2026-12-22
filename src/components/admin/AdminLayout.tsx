@@ -68,7 +68,10 @@ export default function AdminLayout({
         <div
           className="fixed inset-0 bg-black/50 z-40 lg:hidden transition-opacity duration-300"
           onClick={() => setSidebarOpen(false)}
-          aria-hidden="true"
+          onKeyDown={(e) => { if (e.key === "Escape") setSidebarOpen(false); }}
+          role="button"
+          tabIndex={0}
+          aria-label="Close menu overlay"
         />
       )}
 

@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { items, orderId, tableNumber, orderType: _orderType, deliveryAddress: _deliveryAddress, deliveryFee: _deliveryFee, customerName, customerId, couponCode, paymentMethod, receiptType } =
+  const { items, orderId, tableNumber, customerName, customerId, couponCode, paymentMethod, receiptType } =
     parsed.data;
 
   // A coupon may only be spent by the guest it was issued to.

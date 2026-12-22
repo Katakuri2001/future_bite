@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
 import { cancelOrder } from "@/lib/db";
 
@@ -23,9 +22,8 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  let _body: unknown = {};
   try {
-    _body = await request.json();
+    await request.json();
   } catch {
     // A body is optional for cancellation.
   }

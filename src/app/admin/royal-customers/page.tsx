@@ -24,11 +24,11 @@ export default function RoyalCustomersPage() {
   };
 
   const kyat = (n: number) => `${Number(n || 0).toLocaleString()} K`;
-  const TIERS = ["Bronze", "Silver", "Gold", "Diamond"];
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- initial load; fetchCustomers is stable enough here
   useEffect(() => {
-    fetchCustomers(); // eslint-disable-line react-hooks/set-state-in-effect -- initial data fetch
-  }, [selectedTier]);
+    void fetchCustomers(); // eslint-disable-line react-hooks/set-state-in-effect -- initial load
+  }, []);
 
   return (
     <AdminLayout>

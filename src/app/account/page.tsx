@@ -229,7 +229,7 @@ export default function AccountPage() {
                           )}
                         </div>
                       </div>
-                      <div className="flex gap-2 mt-2">
+                      <div className="flex gap-2 mt-2 flex-wrap">
                         <span
                           className={`text-[10px] tracking-widest uppercase px-2 py-0.5 border ${
                             STATUS_TONE[o.status] || STATUS_TONE.pending
@@ -246,7 +246,22 @@ export default function AccountPage() {
                         >
                           {o.paymentStatus}
                         </span>
+                        {o.orderType === "delivery" && (
+                          <span className="text-[10px] tracking-widest uppercase px-2 py-0.5 border text-blue-300 border-blue-300/30">
+                            delivery: {(o.deliveryStatus || "pending").replaceAll("_", " ")}
+                          </span>
+                        )}
+                        {o.orderType === "takeaway" && (
+                          <span className="text-[10px] tracking-widest uppercase px-2 py-0.5 border text-ivory-dim border-ivory-dim/30">
+                            takeaway
+                          </span>
+                        )}
                       </div>
+                      {o.orderType === "delivery" && o.deliveryAddress && (
+                        <p className="text-[11px] text-ivory-dim mt-2 truncate">
+                          Deliver to: {o.deliveryAddress}
+                        </p>
+                      )}
                       {o.items && o.items.length > 0 && (
                         <ul className="mt-2 space-y-0.5">
                           {o.items.map((it: any, i: number) => (
