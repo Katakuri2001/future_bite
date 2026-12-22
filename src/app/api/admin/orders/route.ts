@@ -29,10 +29,11 @@ export async function GET(request: NextRequest) {
     status: order.status,
     time: elapsed(order.createdAt),
     createdAt: order.createdAt,
-    orderType: order.order_type || (order.tableNumber ? "dine-in" : "takeaway"),
-    deliveryAddress: order.delivery_address || null,
-    deliveryFee: order.delivery_fee || 0,
-    deliveryStatus: order.delivery_status || null,
+    orderType: order.orderType || (order.tableNumber ? "dine-in" : "takeaway"),
+    deliveryAddress: order.deliveryAddress || null,
+    deliveryFee: order.deliveryFee || 0,
+    deliveryStatus: order.deliveryStatus || null,
+    deliveryStatusUpdatedAt: order.deliveryStatusUpdatedAt || null,
   }));
 
   return NextResponse.json({ success: true, data: orders });

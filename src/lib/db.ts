@@ -1496,6 +1496,12 @@ export async function createOrder(data: any): Promise<any> {
   const { tax, serviceCharge, total } = computeTotals(subtotal, 0);
   const now = new Date().toISOString();
 
+  const orderType = data.orderType || "dine-in";
+  const deliveryFee = Math.max(0, parseInt(data.deliveryFee) || 0);
+  const fullTotal = total + deliveryFee;
+  const deliveryStatus = orderType === "delivery" ? (data.deliveryStatus || "pending") : null;
+  const deliveryStatusUpdatedAt = deliveryStatus ? now : null;
+
   const order = {
     id,
     orderNumber,
@@ -1509,10 +1515,12 @@ export async function createOrder(data: any): Promise<any> {
     subtotal,
     tax,
     serviceCharge,
-    total: total + (data.deliveryFee || 0),
-    orderType: data.orderType || "dine-in",
+    total: fullTotal,
+    orderType,
     deliveryAddress: data.deliveryAddress || null,
-    deliveryFee: data.deliveryFee || 0,
+    deliveryFee,
+    deliveryStatus,
+    deliveryStatusUpdatedAt,
     status: requestedStatus,
     paymentStatus: requestedPayment,
     specialInstructions: data.specialInstructions || "",
@@ -1524,8 +1532,8 @@ export async function createOrder(data: any): Promise<any> {
   const statements = [
     db
       .prepare(
-        `INSERT INTO orders (id, branch_id, order_number, user_id, table_number, subtotal, tax, service_charge, total, status, payment_status, special_instructions, order_type, delivery_address, delivery_fee)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO orders (id, branch_id, order_number, user_id, table_number, subtotal, tax, service_charge, total, status, payment_status, special_instructions, order_type, delivery_address, delivery_fee, delivery_status, delivery_status_updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         id,
@@ -1536,13 +1544,15 @@ export async function createOrder(data: any): Promise<any> {
         subtotal,
         tax,
         serviceCharge,
-        total,
+        fullTotal,
         order.status,
         order.paymentStatus,
         order.specialInstructions,
         order.orderType,
         order.deliveryAddress,
-        order.deliveryFee
+        order.deliveryFee,
+        deliveryStatus,
+        deliveryStatusUpdatedAt
       ),
   ];
 
@@ -1881,15 +1891,32 @@ export async function listOrders(): Promise<any[]> {
   return await injectOrderItems(orders);
 }
 
+export const DELIVERY_STATUSES = [
+  "pending",
+  "preparing",
+  "out_for_delivery",
+  "delivered",
+  "failed",
+  "cancelled",
+] as const;
+export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
+const DELIVERY_STATUS_SET = new Set<string>(DELIVERY_STATUSES);
+
+export function isValidDeliveryStatus(value: string): value is DeliveryStatus {
+  return DELIVERY_STATUS_SET.has(value);
+}
+
 export async function updateDeliveryStatus(orderId: string, deliveryStatus: string): Promise<any | null> {
-  const allowed = new Set(["pending", "preparing", "out_for_delivery", "delivered", "failed", "cancelled"]);
-  if (!allowed.has(deliveryStatus)) throw new Error("Invalid delivery status");
+  if (!isValidDeliveryStatus(deliveryStatus)) throw new Error("Invalid delivery status");
   const db = getDB();
   const existing = await db.prepare("SELECT id, order_type FROM orders WHERE id = ?").bind(orderId).first<any>();
   if (!existing) return null;
+  const now = new Date().toISOString();
   await db
-    .prepare("UPDATE orders SET delivery_status = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
-    .bind(deliveryStatus, orderId)
+    .prepare(
+      "UPDATE orders SET delivery_status = ?, delivery_status_updated_at = ?, updated_at = ? WHERE id = ?"
+    )
+    .bind(deliveryStatus, now, now, orderId)
     .run();
   return await db.prepare("SELECT * FROM orders WHERE id = ?").bind(orderId).first<any>();
 }
@@ -2299,6 +2326,11 @@ async function injectOrderItems(orders: any[]): Promise<any[]> {
     status: o.status,
     paymentStatus: o.payment_status,
     specialInstructions: o.special_instructions,
+    orderType: o.order_type || (o.table_number ? "dine-in" : "takeaway"),
+    deliveryAddress: o.delivery_address || null,
+    deliveryFee: o.delivery_fee || 0,
+    deliveryStatus: o.delivery_status || null,
+    deliveryStatusUpdatedAt: o.delivery_status_updated_at || null,
     createdAt: o.created_at,
     updatedAt: o.updated_at,
   }));
@@ -2789,21 +2821,29 @@ export async function createPaidSale(data: any): Promise<{
     discount
   );
 
+  const orderType = data.orderType || "dine-in";
+  const deliveryFee = Math.max(0, parseInt(data.deliveryFee) || 0);
+  const fullTotal = total + deliveryFee;
+  const deliveryStatus = orderType === "delivery" ? (data.deliveryStatus || "pending") : null;
+  const deliveryStatusUpdatedAt = deliveryStatus ? now : null;
+
   const order = {
     id,
     orderNumber,
     tableId: data.tableId,
     tableNumber: data.tableNumber || null,
-    orderType: data.orderType || "dine-in",
+    orderType,
     deliveryAddress: data.deliveryAddress || null,
-    deliveryFee: data.deliveryFee || 0,
+    deliveryFee,
+    deliveryStatus,
+    deliveryStatusUpdatedAt,
     items: validatedItems.map((it: any) => ({ ...it, status: "served" })),
     subtotal,
     discount,
     couponCode: appliedCoupon?.code ?? null,
     tax,
     serviceCharge,
-    total: total + (data.deliveryFee || 0),
+    total: fullTotal,
     status: "completed",
     paymentStatus: "paid",
     specialInstructions: data.specialInstructions || "",
@@ -2831,7 +2871,7 @@ export async function createPaidSale(data: any): Promise<{
     couponCode: appliedCoupon?.code ?? null,
     tax,
     serviceCharge,
-    total,
+    total: fullTotal,
     paymentMethod: data.paymentMethod || "cash",
     receiptType: data.receiptType || "e",
     createdBy: data.createdBy || "",
@@ -2850,8 +2890,8 @@ export async function createPaidSale(data: any): Promise<{
   const statements = [
     db
       .prepare(
-        `INSERT INTO orders (id, branch_id, order_number, user_id, table_number, subtotal, tax, service_charge, total, status, payment_status, special_instructions, discount, coupon_code, order_type, delivery_address, delivery_fee)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO orders (id, branch_id, order_number, user_id, table_number, subtotal, tax, service_charge, total, status, payment_status, special_instructions, discount, coupon_code, order_type, delivery_address, delivery_fee, delivery_status, delivery_status_updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         id,
@@ -2862,7 +2902,7 @@ export async function createPaidSale(data: any): Promise<{
         subtotal,
         tax,
         serviceCharge,
-        total,
+        fullTotal,
         "completed",
         "paid",
         order.specialInstructions,
@@ -2870,7 +2910,9 @@ export async function createPaidSale(data: any): Promise<{
         appliedCoupon?.code ?? null,
         order.orderType,
         order.deliveryAddress,
-        order.deliveryFee
+        order.deliveryFee,
+        deliveryStatus,
+        deliveryStatusUpdatedAt
       ),
     ...validatedItems.map((it: any) =>
       db
@@ -2909,7 +2951,7 @@ export async function createPaidSale(data: any): Promise<{
         appliedCoupon?.code ?? null,
         tax,
         serviceCharge,
-        total,
+        fullTotal,
         receipt.paymentMethod,
         receipt.receiptType,
         receipt.createdBy
@@ -2920,12 +2962,12 @@ export async function createPaidSale(data: any): Promise<{
 
   // Loyalty settles AFTER the sale is durably recorded, so a failed batch
   // never mints points. Points accrue on the amount actually paid (any coupon
-  // discount is already reflected in `total`).
+  // discount is already reflected in `fullTotal`).
   if (data.userId) {
     if (appliedCoupon) {
       await redeemCoupon(data.userId, appliedCoupon.code);
     }
-    await awardLoyaltyPoints(data.userId, total, id, orderNumber);
+    await awardLoyaltyPoints(data.userId, fullTotal, id, orderNumber);
   }
 
   // Decrement stock for every dish that has a recipe link. Runs after the sale
@@ -3658,12 +3700,22 @@ export async function getReceipt(id: string): Promise<any | null> {
     .first<any>();
   if (!row) return null;
   let items: any[] = [];
+  let orderMeta: any = null;
   if (row.order_id) {
-    const { results } = await getDB()
-      .prepare("SELECT * FROM order_items WHERE order_id = ?")
-      .bind(row.order_id)
-      .all<any>();
-    items = results.map((it: any) => ({
+    const db = getDB();
+    const [itemsRes, orderRow] = await Promise.all([
+      db
+        .prepare("SELECT * FROM order_items WHERE order_id = ?")
+        .bind(row.order_id)
+        .all<any>(),
+      db
+        .prepare(
+          "SELECT order_type, delivery_address, delivery_fee, delivery_status, delivery_status_updated_at FROM orders WHERE id = ?"
+        )
+        .bind(row.order_id)
+        .first<any>(),
+    ]);
+    items = (itemsRes.results || []).map((it: any) => ({
       id: it.id,
       name: it.name,
       quantity: it.quantity,
@@ -3671,6 +3723,7 @@ export async function getReceipt(id: string): Promise<any | null> {
       variants: safeJson(it.variants),
       addons: safeJson(it.addons),
     }));
+    orderMeta = orderRow;
   }
   return {
     id: row.id,
@@ -3695,6 +3748,10 @@ export async function getReceipt(id: string): Promise<any | null> {
     paidAt: row.paid_at,
     pointsEarned: row.points_earned || 0,
     pointsBalance: row.points_balance ?? null,
+    orderType: orderMeta?.order_type || (row.table_number ? "dine-in" : "takeaway"),
+    deliveryAddress: orderMeta?.delivery_address || null,
+    deliveryFee: orderMeta?.delivery_fee || 0,
+    deliveryStatus: orderMeta?.delivery_status || null,
     items,
   };
 }

@@ -251,6 +251,10 @@ export interface Receipt {
   pointsBalance?: number | null;
   /** unpaid until payment is taken; void means the bill was withdrawn. */
   status?: string;
+  orderType?: string;
+  deliveryAddress?: string | null;
+  deliveryFee?: number;
+  deliveryStatus?: string | null;
   items: ReceiptItem[];
 }
 

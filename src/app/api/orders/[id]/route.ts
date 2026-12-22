@@ -1,15 +1,72 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireStaff } from "@/lib/auth";
-import { cancelOrder } from "@/lib/db";
+import { requireSession, requireStaff } from "@/lib/auth";
+import { cancelOrder, getDB } from "@/lib/db";
 import { assertSameOrigin } from "@/lib/csrf";
 
 /**
- * Cancel an unpaid order.
- *
- * Paid orders are refused — they need a refund, which is a different operation.
- * Cancellation moves every dish to cancelled, withdraws the kitchen ticket, and
- * voids any unpaid bill so the table is free again.
+ * GET: customer-facing order detail/tracking for the signed-in owner only.
+ * PATCH: cancel an unpaid order (staff).
  */
+
+export async function GET(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireSession(request);
+  if (auth instanceof NextResponse) return auth;
+
+  const { id } = await context.params;
+  const userId = auth.session.userId;
+  const db = getDB();
+
+  const order = await db
+    .prepare(
+      `SELECT id, order_number, table_number, subtotal, discount, tax, service_charge, total,
+              status, payment_status, created_at, updated_at,
+              order_type, delivery_address, delivery_fee, delivery_status, delivery_status_updated_at
+       FROM orders WHERE id = ? AND user_id = ?`
+    )
+    .bind(id, userId)
+    .first<any>();
+
+  if (!order) {
+    return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
+  }
+
+  const { results: items } = await db
+    .prepare("SELECT name, quantity, price, special_instructions FROM order_items WHERE order_id = ? ORDER BY created_at ASC")
+    .bind(id)
+    .all<any>();
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      id: order.id,
+      orderNumber: order.order_number,
+      tableNumber: order.table_number,
+      subtotal: order.subtotal,
+      discount: order.discount || 0,
+      tax: order.tax,
+      serviceCharge: order.service_charge,
+      total: order.total,
+      status: order.status,
+      paymentStatus: order.payment_status,
+      createdAt: order.created_at,
+      updatedAt: order.updated_at,
+      orderType: order.order_type || (order.table_number ? "dine-in" : "takeaway"),
+      deliveryAddress: order.delivery_address || null,
+      deliveryFee: order.delivery_fee || 0,
+      deliveryStatus: order.delivery_status || null,
+      deliveryStatusUpdatedAt: order.delivery_status_updated_at || null,
+      items: (items || []).map((it: any) => ({
+        name: it.name,
+        quantity: it.quantity,
+        price: it.price,
+        specialInstructions: it.special_instructions || "",
+      })),
+    },
+  });
+}
 
 export async function PATCH(request: NextRequest) {
   const csrf = assertSameOrigin(request);

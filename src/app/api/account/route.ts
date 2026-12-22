@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
         .prepare(
           `SELECT id, order_number, table_number, subtotal, discount, tax,
                   service_charge, total, status, payment_status, created_at,
-                  order_type, delivery_address, delivery_fee, delivery_status
+                  order_type, delivery_address, delivery_fee, delivery_status, delivery_status_updated_at
            FROM orders WHERE user_id = ?
            ORDER BY created_at DESC LIMIT 20`
         )
@@ -135,6 +135,7 @@ export async function GET(request: NextRequest) {
         deliveryAddress: o.delivery_address || null,
         deliveryFee: o.delivery_fee || 0,
         deliveryStatus: o.delivery_status || null,
+        deliveryStatusUpdatedAt: o.delivery_status_updated_at || null,
         items: itemMap.get(o.id) || [],
       })),
       reservations: (reservations.results || []).map((r: any) => ({

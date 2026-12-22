@@ -69,6 +69,18 @@ export default function ReceiptView({ receipt }: { receipt: Receipt }) {
             <span>{receipt.tableNumber}</span>
           </div>
         )}
+        {receipt.orderType === "delivery" && (
+          <div className="flex justify-between">
+            <span>Type</span>
+            <span>DELIVERY</span>
+          </div>
+        )}
+        {receipt.deliveryAddress && (
+          <div className="flex justify-between gap-4">
+            <span>Deliver to</span>
+            <span className="text-right">{receipt.deliveryAddress}</span>
+          </div>
+        )}
         <div className="flex justify-between">
           <span>Customer</span>
           <span>{receipt.customerName}</span>
@@ -136,9 +148,21 @@ export default function ReceiptView({ receipt }: { receipt: Receipt }) {
           <span>Service Charge (5%)</span>
           <span>{formatPrice(receipt.serviceCharge)}</span>
         </div>
+        {(receipt.deliveryFee || 0) > 0 && (
+          <div className="flex justify-between">
+            <span>Delivery Fee</span>
+            <span>{formatPrice(receipt.deliveryFee || 0)}</span>
+          </div>
+        )}
         <div className="flex justify-between text-sm font-bold border-t border-neutral-800 pt-2 mt-2">
           <span>TOTAL</span>
-          <span>{formatPrice(receipt.total)}</span>
+          <span>{formatPrice((() => {
+            const fee = receipt.deliveryFee || 0;
+            const base = receipt.subtotal + receipt.tax + receipt.serviceCharge;
+            // Older records stored total without delivery fee; avoid double-counting when total already includes it.
+            if (fee > 0 && Math.abs(receipt.total - base) <= 1) return receipt.total + fee;
+            return receipt.total;
+          })())}</span>
         </div>
         {receipt.discount > 0 && (
           <p className="text-[10px] text-neutral-500 pt-1">

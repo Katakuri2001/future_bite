@@ -188,6 +188,9 @@ ALTER TABLE orders ADD COLUMN delivery_fee INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE orders ADD COLUMN delivery_status TEXT; -- pending|preparing|out_for_delivery|delivered|failed|cancelled
 CREATE INDEX IF NOT EXISTS idx_orders_type ON orders(order_type);
 
+-- Delivery tracking timestamp (migration 016)
+ALTER TABLE orders ADD COLUMN delivery_status_updated_at TEXT;
+
 -- =============================================
 -- ORDER ITEMS
 -- =============================================

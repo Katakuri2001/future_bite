@@ -279,6 +279,16 @@ export default function AccountPage() {
                           ))}
                         </ul>
                       )}
+                      {o.deliveryFee > 0 && (
+                        <p className="text-[11px] text-ivory-dim mt-2">
+                          Delivery fee: <span className="text-ivory">{formatKyat(o.deliveryFee)}</span>
+                        </p>
+                      )}
+                      <div className="mt-2">
+                        <Link href={`/orders/${o.id}`} className="text-[11px] text-gold hover:underline">
+                          View details{o.orderType === "delivery" ? " / track delivery" : ""}
+                        </Link>
+                      </div>
                     </li>
                   ))}
                 </ul>

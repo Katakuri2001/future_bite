@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { cn, formatPrice } from "@/lib/utils";
 
@@ -24,16 +24,27 @@ interface AdminOrder {
   total: number;
   status: string;
   time: string;
+  createdAt?: string;
   orderType: string;
   deliveryAddress: string | null;
   deliveryFee: number;
   deliveryStatus: string | null;
+  deliveryStatusUpdatedAt: string | null;
+}
+
+function fmtTimestamp(value: string | null | undefined): string {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString();
 }
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState<"all" | "delivery" | "dine-in" | "takeaway">("all");
+  const [deliveryStatusFilter, setDeliveryStatusFilter] = useState<string>("all");
 
   const load = async () => {
     try {
@@ -68,12 +79,52 @@ export default function AdminOrdersPage() {
     }
   }
 
+  const visible = useMemo(() => {
+    return orders.filter((o) => {
+      if (typeFilter !== "all" && o.orderType !== typeFilter) return false;
+      if (typeFilter === "delivery" && deliveryStatusFilter !== "all") {
+        return (o.deliveryStatus || "pending") === deliveryStatusFilter;
+      }
+      return true;
+    });
+  }, [orders, typeFilter, deliveryStatusFilter]);
+
   return (
     <AdminLayout>
       <div>
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
           <h1 className="text-xl font-bold text-ivory">Orders</h1>
+          <div className="flex items-center gap-2 flex-wrap">
+            {(["all", "delivery", "dine-in", "takeaway"] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTypeFilter(t)}
+                className={cn(
+                  "px-3 py-1.5 text-[10px] uppercase tracking-wider border transition-colors",
+                  typeFilter === t ? "bg-gold/20 text-gold border-gold/40" : "text-ivory-dim border-border/50 hover:text-ivory"
+                )}
+              >
+                {t === "all" ? "All" : t}
+              </button>
+            ))}
+          </div>
         </div>
+
+        {typeFilter === "delivery" && (
+          <div className="mb-4 flex items-center gap-2 flex-wrap">
+            <span className="text-[10px] uppercase tracking-wider text-ivory-dim">Delivery status</span>
+            <select
+              value={deliveryStatusFilter}
+              onChange={(e) => setDeliveryStatusFilter(e.target.value)}
+              className="bg-bg border border-border-light text-ivory px-2 py-1.5 text-[11px] focus:border-gold focus:outline-none"
+              aria-label="Filter delivery status"
+            >
+              <option value="all">All statuses</option>
+              {DELIVERY_STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
+            </select>
+          </div>
+        )}
+
         {error && <div className="mb-4 p-3 bg-error/10 border border-error/30 text-error text-xs">{error}</div>}
 
         <div className="bg-surface border border-border/50 overflow-hidden">
@@ -91,12 +142,13 @@ export default function AdminOrdersPage() {
                 </tr>
               </thead>
               <tbody>
-                {orders.map((order) => (
+                {visible.map((order) => (
                   <tr key={order.orderId || order.id} className="border-b border-border/30 hover:bg-surface-elevated transition-colors">
                     <td className="px-4 py-3 text-ivory font-mono text-sm">#{order.id}</td>
                     <td className="px-4 py-3 text-ivory text-sm">
                       <div>{order.orderType === "dine-in" ? `Table ${order.table ?? "—"}` : order.orderType}</div>
-                      {order.deliveryAddress && <div className="text-ivory-dim text-[10px] max-w-[220px] truncate">{order.deliveryAddress}</div>}
+                      {order.deliveryAddress && <div className="text-ivory-dim text-[10px] max-w-[240px] truncate" title={order.deliveryAddress}>{order.deliveryAddress}</div>}
+                      {order.orderType === "delivery" && <div className="text-ivory-dim text-[10px]">Fee: {formatPrice(order.deliveryFee || 0)}</div>}
                     </td>
                     <td className="px-4 py-3 text-ivory-muted text-sm max-w-xs truncate">{order.items}</td>
                     <td className="px-4 py-3 text-gold text-sm font-medium">{formatPrice(order.total)}</td>
@@ -107,16 +159,22 @@ export default function AdminOrdersPage() {
                     </td>
                     <td className="px-4 py-3">
                       {order.orderType === "delivery" ? (
-                        <select
-                          value={order.deliveryStatus || ""}
-                          disabled={busyId === order.orderId}
-                          onChange={(e) => void setDeliveryStatus(order.orderId, e.target.value)}
-                          className="bg-bg border border-border-light text-ivory px-2 py-1.5 text-[11px] focus:border-gold focus:outline-none"
-                          aria-label={`Delivery status for ${order.orderNumber}`}
-                        >
-                          <option value="">Set status…</option>
-                          {DELIVERY_STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
-                        </select>
+                        <div className="space-y-1.5 min-w-[180px]">
+                          <select
+                            value={order.deliveryStatus || ""}
+                            disabled={busyId === order.orderId}
+                            onChange={(e) => void setDeliveryStatus(order.orderId, e.target.value)}
+                            className="bg-bg border border-border-light text-ivory px-2 py-1.5 text-[11px] focus:border-gold focus:outline-none w-full"
+                            aria-label={`Delivery status for ${order.orderNumber}`}
+                          >
+                            <option value="">Set status…</option>
+                            {DELIVERY_STATUSES.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
+                          </select>
+                          <div className="text-[10px] text-ivory-dim">
+                            <span className="uppercase tracking-wider">{(order.deliveryStatus || "pending").replaceAll("_", " ")}</span>
+                            <span className="ml-1">· {fmtTimestamp(order.deliveryStatusUpdatedAt)}</span>
+                          </div>
+                        </div>
                       ) : (
                         <span className="text-ivory-dim text-xs">—</span>
                       )}
@@ -124,6 +182,11 @@ export default function AdminOrdersPage() {
                     <td className="px-4 py-3 text-ivory-dim text-sm font-mono">{order.time}</td>
                   </tr>
                 ))}
+                {visible.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-10 text-center text-ivory-dim text-sm">No orders found.</td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
