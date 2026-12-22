@@ -10,9 +10,6 @@ import { cancelOrder } from "@/lib/db";
  * Cancellation moves every dish to cancelled, withdraws the kitchen ticket, and
  * voids any unpaid bill so the table is free again.
  */
-const schema = z.object({
-  reason: z.string().max(200).optional(),
-});
 
 export async function PATCH(request: NextRequest) {
   const auth = await requireStaff(request);
@@ -26,9 +23,9 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  let body: unknown = {};
+  let _body: unknown = {};
   try {
-    body = await request.json();
+    _body = await request.json();
   } catch {
     // A body is optional for cancellation.
   }

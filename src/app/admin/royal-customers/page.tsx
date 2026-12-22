@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
-import { Award, Search, Filter, User, Mail, TrendingUp, Gift } from "lucide-react";
+import { Search, Filter, Mail, Gift } from "lucide-react";
 
 export default function RoyalCustomersPage() {
   const [customers, setCustomers] = useState<any[]>([]);
@@ -28,7 +28,7 @@ export default function RoyalCustomersPage() {
 
   useEffect(() => {
     fetchCustomers(); // eslint-disable-line react-hooks/set-state-in-effect -- initial data fetch
-  }, []);
+  }, [selectedTier]);
 
   return (
     <AdminLayout>

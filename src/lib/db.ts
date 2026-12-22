@@ -1196,7 +1196,7 @@ export async function setRecipe(
  */
 export async function decrementStockForOrder(
   orderId: string,
-  orderNumber?: string
+  _orderNumber?: string
 ): Promise<void> {
   const db = getDB();
   const { results: items } = await db
@@ -1571,7 +1571,7 @@ export async function awardLoyaltyPoints(
   userId: string | undefined,
   orderTotal: number,
   orderId: string,
-  orderNumber?: string
+  _orderNumber?: string
 ): Promise<void> {
   if (!userId) return;
 
@@ -3554,7 +3554,7 @@ async function awardLoyaltyPointsReturningBalance(
   userId: string,
   orderTotal: number,
   orderId: string,
-  orderNumber?: string
+  _orderNumber?: string
 ): Promise<number> {
   await awardLoyaltyPoints(userId, orderTotal, orderId, orderNumber);
   const row = await getDB()

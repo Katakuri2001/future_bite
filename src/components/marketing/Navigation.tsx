@@ -16,7 +16,7 @@ const navLinks = [
 ];
 
 export default function Navigation() {
-  const [scrolled, setScrolled] = useState(false);
+  const [, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { count, open } = useCart();
 

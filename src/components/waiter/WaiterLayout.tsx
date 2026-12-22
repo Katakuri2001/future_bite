@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { LogOut, User } from "lucide-react";
 import Image from "next/image";
 import { useRealtime } from "@/lib/useRealtime";
@@ -20,7 +20,6 @@ export default function WaiterLayout({
   onRefresh?: () => void;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
   const [authorized, setAuthorized] = useState(false);
   const [name, setName] = useState("");
   const [role, setRole] = useState<UserRole | null>(null);

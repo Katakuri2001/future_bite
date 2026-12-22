@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Mail, Phone, MapPin, Clock } from "lucide-react";
 import Navigation from "@/components/marketing/Navigation";
 import Footer from "@/components/marketing/Footer";

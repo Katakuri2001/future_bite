@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
 /**
  * Public, approved reviews. No auth required.
  */
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   try {
     const { results } = await getDB()
       .prepare(

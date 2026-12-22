@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { receipt, receipts, order } = await issueTableBill({
+    const { receipt, receipts } = await issueTableBill({
       orderId: parsed.data.orderId,
       customerId: parsed.data.customerId,
       couponCode: parsed.data.couponCode,

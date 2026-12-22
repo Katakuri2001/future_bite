@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   try {
     const customers = await getRoyalCustomers({ minSpend, minPoints, search, tier });
     return NextResponse.json({ success: true, data: customers });
-  } catch (err) {
+  } catch {
     return NextResponse.json({ success: false, error: "Failed to load royal customers" }, { status: 500 });
   }
 }

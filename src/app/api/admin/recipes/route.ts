@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
-import { getRecipe, setRecipe, getDishById } from "@/lib/db";
+import { getRecipe, setRecipe } from "@/lib/db";
 
 const recipeSchema = z.object({
   supplies: z.array(

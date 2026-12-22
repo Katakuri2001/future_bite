@@ -101,7 +101,6 @@ export default function ReservationFlow() {
       return;
     }
     let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading flag before async fetch
     setLoadingTables(true);
     (async () => {
       try {

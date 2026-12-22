@@ -25,7 +25,7 @@ export default function OrderPage() {
   const router = useRouter();
   const { items, subtotal, clear } = useCart();
   const [checking, setChecking] = useState(true);
-  const [signedIn, setSignedIn] = useState(false);
+  const [, setSignedIn] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);

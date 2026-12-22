@@ -146,7 +146,7 @@ export async function GET(request: NextRequest) {
           : null,
         message: card ? null : "Invalid, expired or empty gift card code",
       });
-    } catch (e) {
+    } catch {
       return NextResponse.json(
         { success: false, error: "Could not validate gift card" },
         { status: 500 }
