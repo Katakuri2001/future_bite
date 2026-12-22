@@ -106,9 +106,9 @@ export default function AdminZReportPage() {
                     ["Receipts issued", String(s.receipts)],
                     ["Paid receipts", String(s.paidReceipts)],
                     ["Gross sales (receipts)", formatKyat(s.grossSales)],
-                    ["Gift card sales", formatKyat(s.giftCardSales)],
                     ["Refunds", formatKyat(s.totalRefunds)],
-                    ["Net sales", formatKyat(s.totalSales)],
+                    ["Net sales (receipts − refunds)", formatKyat(s.totalSales)],
+                    ["Gift card sales collected (excluded)", formatKyat(s.giftCardSales)],
                     ["Tips", formatKyat(s.totalTips)],
                     ["Expenses", formatKyat(s.totalExpenses)],
                     ["Net (sales + tips − expenses)", formatKyat(s.net)],
@@ -135,8 +135,8 @@ export default function AdminZReportPage() {
               </section>
 
               <section>
-                <h3 className="text-[10px] tracking-[0.2em] uppercase text-ivory-dim print:text-black/70 mb-3">Gift card sales</h3>
-                <p className="text-[11px] text-ivory-dim print:text-black/60 mb-2">Revenue from gift cards sold (not redemption). Redemptions appear under Payments.</p>
+                <h3 className="text-[10px] tracking-[0.2em] uppercase text-ivory-dim print:text-black/70 mb-3">Gift card sales (collected)</h3>
+                <p className="text-[11px] text-ivory-dim print:text-black/60 mb-2">Cash collected for gift cards sold (liability). Excluded from net sales to avoid double-counting when cards are redeemed. Redemptions appear under Payments.</p>
                 {report.giftCardSales.items.length === 0 ? (
                   <p className="text-ivory-dim print:text-black/70 text-sm">No gift card sales recorded.</p>
                 ) : (

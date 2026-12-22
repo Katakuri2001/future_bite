@@ -91,9 +91,10 @@ export async function GET(request: NextRequest) {
       .all<any>();
     const totalRefunds = (refunds || []).reduce((s: number, r: any) => s + (r.amount || 0), 0);
 
-    // Gift card sales recorded that day (auditable ledger). Sale revenue is real
-    // money received when the card is sold; redemption is tracked separately as
-    // a payment method and must not be double-counted as new sales.
+    // Gift card sales recorded that day (auditable ledger). Sale revenue is
+    // collected at sale time, but redemption is later counted in receipt/payment
+    // sales. To avoid double-counting, report gift-card sales separately and do
+    // NOT add them to net sales.
     const { results: giftCardSalesRows } = await db
       .prepare(
         `SELECT id, gift_card_id, amount, note, created_by, created_at
@@ -106,7 +107,7 @@ export async function GET(request: NextRequest) {
     const giftCardSales = (giftCardSalesRows || []).reduce((s: number, r: any) => s + (r.amount || 0), 0);
     const giftCardSalesCount = (giftCardSalesRows || []).length;
 
-    const totalSales = grossSales + giftCardSales - totalRefunds;
+    const totalSales = grossSales - totalRefunds;
 
     const expensesByCategory: Record<string, number> = {};
     for (const e of expenses) {
