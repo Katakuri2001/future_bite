@@ -1499,7 +1499,7 @@ export async function createOrder(data: any): Promise<any> {
   const orderType = data.orderType || "dine-in";
   const deliveryFee = Math.max(0, parseInt(data.deliveryFee) || 0);
   const fullTotal = total + deliveryFee;
-  const deliveryStatus = orderType === "delivery" ? (data.deliveryStatus || "pending") : null;
+  const deliveryStatus = orderType === "delivery" ? normalizeDeliveryStatus(data.deliveryStatus) : null;
   const deliveryStatusUpdatedAt = deliveryStatus ? now : null;
 
   const order = {
@@ -1904,6 +1904,10 @@ const DELIVERY_STATUS_SET = new Set<string>(DELIVERY_STATUSES);
 
 export function isValidDeliveryStatus(value: string): value is DeliveryStatus {
   return DELIVERY_STATUS_SET.has(value);
+}
+
+export function normalizeDeliveryStatus(value: unknown): DeliveryStatus {
+  return typeof value === "string" && isValidDeliveryStatus(value) ? value : "pending";
 }
 
 export async function updateDeliveryStatus(orderId: string, deliveryStatus: string): Promise<any | null> {
@@ -2824,7 +2828,7 @@ export async function createPaidSale(data: any): Promise<{
   const orderType = data.orderType || "dine-in";
   const deliveryFee = Math.max(0, parseInt(data.deliveryFee) || 0);
   const fullTotal = total + deliveryFee;
-  const deliveryStatus = orderType === "delivery" ? (data.deliveryStatus || "pending") : null;
+  const deliveryStatus = orderType === "delivery" ? normalizeDeliveryStatus(data.deliveryStatus) : null;
   const deliveryStatusUpdatedAt = deliveryStatus ? now : null;
 
   const order = {

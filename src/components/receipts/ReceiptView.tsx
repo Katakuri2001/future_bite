@@ -159,8 +159,12 @@ export default function ReceiptView({ receipt }: { receipt: Receipt }) {
           <span>{formatPrice((() => {
             const fee = receipt.deliveryFee || 0;
             const base = receipt.subtotal + receipt.tax + receipt.serviceCharge;
-            // Older records stored total without delivery fee; avoid double-counting when total already includes it.
-            if (fee > 0 && Math.abs(receipt.total - base) <= 1) return receipt.total + fee;
+            const withFee = base + fee;
+            // Older records stored total without delivery fee. Compensate only when
+            // total is closer to base (missing fee) than to base+fee (already correct).
+            if (fee > 0 && Math.abs(receipt.total - withFee) > Math.abs(receipt.total - base) && Math.abs(receipt.total - base) <= 1) {
+              return receipt.total + fee;
+            }
             return receipt.total;
           })())}</span>
         </div>
