@@ -11,6 +11,8 @@ type ZReport = {
     receipts: number;
     paidReceipts: number;
     grossSales: number;
+    giftCardSales: number;
+    giftCardSalesCount: number;
     totalRefunds: number;
     totalSales: number;
     totalTips: number;
@@ -24,6 +26,7 @@ type ZReport = {
     giftCard: number;
   };
   refunds: Array<{ id: string; orderId: string; receiptId: string | null; amount: number; reason: string | null; createdBy: string | null; createdAt: string }>;
+  giftCardSales: { count: number; total: number; items: Array<{ id: string; giftCardId: string; amount: number; note: string | null; createdBy: string | null; createdAt: string }> };
   expenses: { total: number; byCategory: Record<string, number> };
 };
 
@@ -102,7 +105,8 @@ export default function AdminZReportPage() {
                   {[
                     ["Receipts issued", String(s.receipts)],
                     ["Paid receipts", String(s.paidReceipts)],
-                    ["Gross sales", formatKyat(s.grossSales)],
+                    ["Gross sales (receipts)", formatKyat(s.grossSales)],
+                    ["Gift card sales", formatKyat(s.giftCardSales)],
                     ["Refunds", formatKyat(s.totalRefunds)],
                     ["Net sales", formatKyat(s.totalSales)],
                     ["Tips", formatKyat(s.totalTips)],
@@ -125,9 +129,40 @@ export default function AdminZReportPage() {
                     <tr className="border-b border-border/20 print:border-black/10"><td className="py-2 text-ivory-muted print:text-black/80">Cash tips</td><td className="py-2 text-right text-ivory print:text-black tabular-nums">{formatKyat(report.payments.cash.tips)}</td></tr>
                     <tr className="border-b border-border/20 print:border-black/10"><td className="py-2 text-ivory-muted print:text-black/80">Card</td><td className="py-2 text-right text-ivory print:text-black tabular-nums">{formatKyat(report.payments.card)}</td></tr>
                     <tr className="border-b border-border/20 print:border-black/10"><td className="py-2 text-ivory-muted print:text-black/80">QR</td><td className="py-2 text-right text-ivory print:text-black tabular-nums">{formatKyat(report.payments.qr)}</td></tr>
-                    <tr className="border-b border-border/20 print:border-black/10"><td className="py-2 text-ivory-muted print:text-black/80">Gift card</td><td className="py-2 text-right text-ivory print:text-black tabular-nums">{formatKyat(report.payments.giftCard)}</td></tr>
+                    <tr className="border-b border-border/20 print:border-black/10"><td className="py-2 text-ivory-muted print:text-black/80">Gift card redemptions (payment method)</td><td className="py-2 text-right text-ivory print:text-black tabular-nums">{formatKyat(report.payments.giftCard)}</td></tr>
                   </tbody>
                 </table>
+              </section>
+
+              <section>
+                <h3 className="text-[10px] tracking-[0.2em] uppercase text-ivory-dim print:text-black/70 mb-3">Gift card sales</h3>
+                <p className="text-[11px] text-ivory-dim print:text-black/60 mb-2">Revenue from gift cards sold (not redemption). Redemptions appear under Payments.</p>
+                {report.giftCardSales.items.length === 0 ? (
+                  <p className="text-ivory-dim print:text-black/70 text-sm">No gift card sales recorded.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-border/30 print:border-black/20 text-left">
+                          <th className="py-2 text-[10px] uppercase tracking-wider text-ivory-dim print:text-black/60">Time</th>
+                          <th className="py-2 text-[10px] uppercase tracking-wider text-ivory-dim print:text-black/60">Amount</th>
+                          <th className="py-2 text-[10px] uppercase tracking-wider text-ivory-dim print:text-black/60">Note</th>
+                          <th className="py-2 text-[10px] uppercase tracking-wider text-ivory-dim print:text-black/60">By</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {report.giftCardSales.items.map((r) => (
+                          <tr key={r.id} className="border-b border-border/10 print:border-black/10">
+                            <td className="py-2 text-ivory-muted print:text-black/80">{new Date(r.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</td>
+                            <td className="py-2 text-ivory print:text-black tabular-nums">{formatKyat(r.amount)}</td>
+                            <td className="py-2 text-ivory-muted print:text-black/80">{r.note || "—"}</td>
+                            <td className="py-2 text-ivory-muted print:text-black/80">{r.createdBy || "—"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </section>
 
               <section>

@@ -3978,7 +3978,7 @@ function slugify(text: string): string {
  */
 async function recordGiftCardEvent(data: {
   giftCardId: string;
-  eventType: "sold" | "redeemed" | "voided";
+  eventType: "sold" | "redeemed" | "voided" | "expired";
   amount: number;
   receiptId?: string | null;
   note?: string | null;
@@ -4234,28 +4234,40 @@ export async function voidGiftCard(data: {
   id: string;
   reason: string;
   voidedBy?: string;
+  status?: "voided" | "expired";
 }): Promise<any> {
   const db = getDB();
-  const row = await db.prepare("SELECT * FROM gift_cards WHERE id = ?").bind(data.id).first<any>();
-  if (!row) throw new Error("Gift card not found");
-  if (row.status === "voided") throw new Error("Gift card is already voided");
-  if (row.status === "redeemed") throw new Error("A fully redeemed gift card cannot be voided");
-
   const reason = data.reason.trim();
   if (!reason) throw new Error("Void reason is required");
 
-  await db
+  const row = await db.prepare("SELECT * FROM gift_cards WHERE id = ?").bind(data.id).first<any>();
+  if (!row) throw new Error("Gift card not found");
+  if (row.status === "voided") throw new Error("Gift card is already voided");
+  if (row.status === "expired") throw new Error("Gift card is already expired");
+  if (row.status === "redeemed") throw new Error("A fully redeemed gift card cannot be voided/expired");
+
+  const nextStatus = data.status === "expired" ? "expired" : "voided";
+  const result = await db
     .prepare(
       `UPDATE gift_cards
-          SET status = 'voided', voided_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), voided_by = ?, void_reason = ?
-        WHERE id = ?`
+          SET status = ?, voided_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), voided_by = ?, void_reason = ?
+        WHERE id = ? AND status = 'active'`
     )
-    .bind(data.voidedBy || null, reason, data.id)
+    .bind(nextStatus, data.voidedBy || null, reason, data.id)
     .run();
+  const changes = (result as any)?.meta?.changes;
+  if (changes === 0) {
+    // Re-read to give a clear conflict message.
+    const latest = await db.prepare("SELECT status FROM gift_cards WHERE id = ?").bind(data.id).first<any>();
+    if (!latest) throw new Error("Gift card not found");
+    if (latest.status === "redeemed") throw new Error("Gift card was redeemed and cannot be voided/expired");
+    if (latest.status === "voided" || latest.status === "expired") throw new Error(`Gift card is already ${latest.status}`);
+    throw new Error("Gift card could not be updated");
+  }
 
   await recordGiftCardEvent({
     giftCardId: data.id,
-    eventType: "voided",
+    eventType: nextStatus,
     amount: row.balance || 0,
     note: reason,
     createdBy: data.voidedBy || null,

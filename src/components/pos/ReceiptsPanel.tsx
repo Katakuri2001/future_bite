@@ -65,6 +65,22 @@ export default function ReceiptsPanel() {
   const [refundOpenId, setRefundOpenId] = useState<string | null>(null);
   const [refundReasonByBill, setRefundReasonByBill] = useState<Record<string, string>>({});
   const [refundBusyId, setRefundBusyId] = useState<string | null>(null);
+  const [role, setRole] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/me");
+        const data = await res.json();
+        if (!cancelled) setRole(data?.data?.user?.role ?? null);
+      } catch {
+        if (!cancelled) setRole(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  const canRefund = role === "admin" || role === "manager";
 
   const load = useCallback(async (which: "unpaid" | "today") => {
     try {
@@ -382,7 +398,7 @@ useEffect(() => {
                               <RotateCcw size={10} />+{b.pointsEarned} pts
                             </span>
                           )}
-                          {isPaid && (
+                          {isPaid && canRefund && (
                             <button
                               onClick={() => setRefundOpenId((v) => (v === b.id ? null : b.id))}
                               disabled={refundBusyId === b.id}

@@ -57,6 +57,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
       id,
       reason: parsed.data.reason,
       voidedBy: auth.session.name || auth.session.email || "admin",
+      status: parsed.data.action === "expire" ? "expired" : "voided",
     });
     return NextResponse.json({
       success: true,

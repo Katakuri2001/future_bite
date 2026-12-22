@@ -126,22 +126,22 @@ export default function AdminGiftCardsPage() {
     }
   }
 
-  async function voidCard() {
+  async function voidOrExpireCard(action: "void" | "expire") {
     if (!detail) return;
     const reason = voidReason.trim();
-    if (reason.length < 3) { setError("Void reason is required (at least 3 characters)."); return; }
+    if (reason.length < 3) { setError("Reason is required (at least 3 characters)."); return; }
     setVoidBusy(true);
     setError(null);
     try {
       const res = await fetch(`/api/gift-cards/${detail.card.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "void", reason }),
+        body: JSON.stringify({ action, reason }),
       });
       const data = await res.json();
-      if (!data.success) { setError(data.error || "Could not void gift card"); return; }
+      if (!data.success) { setError(data.error || `Could not ${action} gift card`); return; }
       setDetail(data.data as GiftCardDetail);
-      setFlash(`Gift card ${detail.card.code} voided.`);
+      setFlash(`Gift card ${detail.card.code} ${action === "expire" ? "expired" : "voided"}.`);
       setTimeout(() => setFlash(null), 4000);
       await load();
     } catch {
@@ -334,18 +334,27 @@ export default function AdminGiftCardsPage() {
                       value={voidReason}
                       onChange={(e) => setVoidReason(e.target.value)}
                       maxLength={300}
-                      placeholder="Reason for voiding (required)"
+                      placeholder="Reason (required)"
                       className="w-full bg-bg border border-border-light text-ivory px-3 py-2 text-xs focus:border-gold focus:outline-none"
                     />
-                    <button
-                      onClick={() => void voidCard()}
-                      disabled={voidBusy || voidReason.trim().length < 3}
-                      className="px-3 py-2 text-xs border border-error/40 text-error hover:bg-error/10 disabled:opacity-50 inline-flex items-center gap-2"
-                    >
-                      {voidBusy ? <Loader2 size={12} className="animate-spin" /> : <Ban size={12} />}
-                      Void gift card
-                    </button>
-                    <p className="text-[10px] text-ivory-dim">Voided cards cannot be redeemed. This action is audited.</p>
+                    <div className="flex gap-2 flex-wrap">
+                      <button
+                        onClick={() => void voidOrExpireCard("void")}
+                        disabled={voidBusy || voidReason.trim().length < 3}
+                        className="px-3 py-2 text-xs border border-error/40 text-error hover:bg-error/10 disabled:opacity-50 inline-flex items-center gap-2"
+                      >
+                        {voidBusy ? <Loader2 size={12} className="animate-spin" /> : <Ban size={12} />}
+                        Void gift card
+                      </button>
+                      <button
+                        onClick={() => void voidOrExpireCard("expire")}
+                        disabled={voidBusy || voidReason.trim().length < 3}
+                        className="px-3 py-2 text-xs border border-border-light text-ivory-dim hover:border-gold hover:text-gold disabled:opacity-50 inline-flex items-center gap-2"
+                      >
+                        Expire gift card
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-ivory-dim">Voided/expired cards cannot be redeemed. This action is audited.</p>
                   </div>
                 )}
               </div>

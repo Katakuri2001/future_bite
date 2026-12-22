@@ -90,7 +90,23 @@ export async function GET(request: NextRequest) {
       .bind(date)
       .all<any>();
     const totalRefunds = (refunds || []).reduce((s: number, r: any) => s + (r.amount || 0), 0);
-    const totalSales = grossSales - totalRefunds;
+
+    // Gift card sales recorded that day (auditable ledger). Sale revenue is real
+    // money received when the card is sold; redemption is tracked separately as
+    // a payment method and must not be double-counted as new sales.
+    const { results: giftCardSalesRows } = await db
+      .prepare(
+        `SELECT id, gift_card_id, amount, note, created_by, created_at
+           FROM gift_card_events
+          WHERE event_type = 'sold' AND substr(created_at, 1, 10) = ?
+          ORDER BY created_at`
+      )
+      .bind(date)
+      .all<any>();
+    const giftCardSales = (giftCardSalesRows || []).reduce((s: number, r: any) => s + (r.amount || 0), 0);
+    const giftCardSalesCount = (giftCardSalesRows || []).length;
+
+    const totalSales = grossSales + giftCardSales - totalRefunds;
 
     const expensesByCategory: Record<string, number> = {};
     for (const e of expenses) {
@@ -107,6 +123,8 @@ export async function GET(request: NextRequest) {
           receipts: receipts.length,
           paidReceipts: paidReceipts.length,
           grossSales,
+          giftCardSales,
+          giftCardSalesCount,
           totalRefunds,
           totalSales,
           totalTips,
@@ -141,6 +159,18 @@ export async function GET(request: NextRequest) {
           createdBy: r.created_by,
           createdAt: r.created_at,
         })),
+        giftCardSales: {
+          count: giftCardSalesCount,
+          total: giftCardSales,
+          items: (giftCardSalesRows || []).map((r: any) => ({
+            id: r.id,
+            giftCardId: r.gift_card_id,
+            amount: r.amount,
+            note: r.note,
+            createdBy: r.created_by,
+            createdAt: r.created_at,
+          })),
+        },
         expenses: {
           total: totalExpenses,
           byCategory: expensesByCategory,
