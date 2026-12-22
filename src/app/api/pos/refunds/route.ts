@@ -14,7 +14,7 @@ import { assertSameOrigin } from "@/lib/csrf";
  */
 const schema = z.object({
   orderId: z.string().min(1),
-  reason: z.string().max(500).optional(),
+  reason: z.string().trim().min(3, "Refund reason is required").max(500),
 });
 
 export async function POST(request: NextRequest) {
@@ -35,8 +35,9 @@ export async function POST(request: NextRequest) {
 
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
+    const message = parsed.error.issues[0]?.message || "orderId and reason are required";
     return NextResponse.json(
-      { success: false, error: "orderId is required" },
+      { success: false, error: message },
       { status: 400 }
     );
   }

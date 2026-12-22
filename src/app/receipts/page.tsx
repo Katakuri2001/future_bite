@@ -23,14 +23,18 @@ type RoleState = "checking" | "allowed" | "denied" | "anonymous";
 interface ReceiptRow {
   id: string;
   receiptNo: string;
+  orderId: string | null;
   orderNumber: string;
   customerName: string;
   tableNumber: number | null;
   total: number;
-  paymentMethod: "cash" | "card" | "qr";
+  paymentMethod: "cash" | "card" | "qr" | "giftcard";
   receiptType: "e" | "physical";
   createdBy: string;
   createdAt: string;
+  status?: string;
+  refundedAt?: string | null;
+  refundReason?: string | null;
 }
 
 const periods: { id: SalesPeriod; label: string }[] = [
@@ -82,11 +86,15 @@ function formatTime(iso: string): string {
 
 export default function ReceiptsPage() {
   const [roleState, setRoleState] = useState<RoleState>("checking");
+  const [role, setRole] = useState<string | null>(null);
   const [period, setPeriod] = useState<SalesPeriod>("daily");
   const [selectedDate, setSelectedDate] = useState("");
   const [receipts, setReceipts] = useState<ReceiptRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [refundId, setRefundId] = useState<string | null>(null);
+  const [refundReason, setRefundReason] = useState("");
+  const [refundBusy, setRefundBusy] = useState(false);
 
   // --- Access control: verify the server-side session, then gate on role ---
   useEffect(() => {
@@ -96,12 +104,13 @@ export default function ReceiptsPage() {
         const res = await fetch("/api/auth/me");
         const json = await res.json();
         if (cancelled) return;
-        const role = json?.data?.user?.role as string | undefined;
-        if (!res.ok || !role) {
+        const r = json?.data?.user?.role as string | undefined;
+        if (!res.ok || !r) {
           setRoleState("anonymous");
           return;
         }
-        setRoleState(ALLOWED_ROLES.includes(role) ? "allowed" : "denied");
+        setRole(r);
+        setRoleState(ALLOWED_ROLES.includes(r) ? "allowed" : "denied");
       } catch {
         if (!cancelled) setRoleState("anonymous");
       }
@@ -132,6 +141,31 @@ export default function ReceiptsPage() {
   }, [fetchReceipts]);
 
   useRealtime(fetchReceipts);
+
+  async function refundReceipt(r: ReceiptRow) {
+    const reason = refundReason.trim();
+    if (reason.length < 3) { setError("Refund reason is required (at least 3 characters)."); return; }
+    if (!r.orderId) { setError("This receipt has no order to refund."); return; }
+    if (!window.confirm(`Refund ${r.receiptNo} for ${formatPrice(r.total)}? Full refund only.`)) return;
+    setRefundBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/pos/refunds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: r.orderId, reason }),
+      });
+      const data = await res.json();
+      if (!data.success) { setError(data.error || "Could not refund receipt"); return; }
+      setRefundId(null);
+      setRefundReason("");
+      fetchReceipts();
+    } catch {
+      setError("Connection error — refund was not recorded.");
+    } finally {
+      setRefundBusy(false);
+    }
+  }
 
   // --- Group by period, then apply the calendar filter ---
   const buckets = useMemo(() => {
@@ -266,6 +300,34 @@ export default function ReceiptsPage() {
           </div>
         )}
 
+        {refundId && (() => {
+          const target = receipts.find((x) => x.id === refundId);
+          if (!target) return null;
+          return (
+            <div className="mb-6 p-4 bg-surface border border-error/30 space-y-3">
+              <p className="text-sm text-ivory">Refund {target.receiptNo} <span className="text-gold">({formatPrice(target.total)})</span></p>
+              <p className="text-[11px] text-ivory-dim">Full refund only. This marks the order/receipt refunded and reverses loyalty points/coupons. Reason is required for audit.</p>
+              <div className="flex gap-2 flex-wrap">
+                <input
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                  maxLength={500}
+                  placeholder="Refund reason (required)"
+                  className="flex-1 min-w-[220px] bg-bg border border-border-light text-ivory px-3 py-2 text-sm focus:border-gold focus:outline-none"
+                />
+                <button
+                  onClick={() => void refundReceipt(target)}
+                  disabled={refundBusy || refundReason.trim().length < 3}
+                  className="px-4 py-2 text-xs border border-error/40 text-error hover:bg-error/10 disabled:opacity-50"
+                >
+                  {refundBusy ? "Refunding..." : "Confirm full refund"}
+                </button>
+                <button onClick={() => { setRefundId(null); setRefundReason(""); }} className="px-4 py-2 text-xs border border-border-light text-ivory-dim hover:text-ivory">Cancel</button>
+              </div>
+            </div>
+          );
+        })()}
+
         {buckets.length === 0 && (
           <div className="text-center py-16 text-ivory-dim text-sm border border-border/30">
             No receipts {selectedDate ? `on ${selectedDate}` : "in this period"}.
@@ -312,21 +374,33 @@ export default function ReceiptsPage() {
                         </td>
                         <td className="px-4 py-2.5 text-ivory-dim">{r.createdBy}</td>
                         <td className="px-4 py-2.5 text-ivory-dim uppercase">
-                          {r.paymentMethod} · {r.receiptType === "e" ? "e-receipt" : "print"}
+                          {(r.paymentMethod === "giftcard" ? "gift card" : r.paymentMethod)} · {r.receiptType === "e" ? "e-receipt" : "print"}
+                          {r.status === "refunded" && <span className="ml-2 text-error normal-case">Refunded</span>}
+                          {r.status === "void" && <span className="ml-2 text-ivory-dim normal-case">Void</span>}
                         </td>
                         <td className="px-4 py-2.5 text-gold font-bold text-right">
                           {formatPrice(r.total)}
                         </td>
                         <td className="px-4 py-2.5">
-                          <a
-                            href={`/receipts/${r.id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            title="Open receipt"
-                            className="inline-flex text-ivory-dim hover:text-gold transition-colors"
-                          >
-                            <Printer size={13} />
-                          </a>
+                          <div className="flex items-center gap-2 justify-end">
+                            {r.status === "paid" && (role === "admin" || role === "manager") && (
+                              <button
+                                onClick={() => { setRefundId(refundId === r.id ? null : r.id); setRefundReason(""); setError(""); }}
+                                className="text-[10px] uppercase tracking-wider text-ivory-dim hover:text-error transition-colors"
+                              >
+                                Refund
+                              </button>
+                            )}
+                            <a
+                              href={`/receipts/${r.id}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              title="Open receipt"
+                              className="inline-flex text-ivory-dim hover:text-gold transition-colors"
+                            >
+                              <Printer size={13} />
+                            </a>
+                          </div>
                         </td>
                       </tr>
                     ))}

@@ -77,7 +77,21 @@ export async function GET(request: NextRequest) {
       .bind(date)
       .all<any>();
     const totalExpenses = expenses.reduce((s: number, e: any) => s + (e.amount || 0), 0);
-    const totalSales = payments.reduce((s: number, p: any) => s + (p.amount || 0), 0);
+    const grossSales = payments.reduce((s: number, p: any) => s + (p.amount || 0), 0);
+
+    // Refunds recorded that day (by refund timestamp).
+    const { results: refunds } = await db
+      .prepare(
+        `SELECT id, order_id, receipt_id, amount, reason, created_by, created_at
+           FROM refunds
+          WHERE substr(created_at, 1, 10) = ?
+          ORDER BY created_at`
+      )
+      .bind(date)
+      .all<any>();
+    const totalRefunds = (refunds || []).reduce((s: number, r: any) => s + (r.amount || 0), 0);
+    const totalSales = grossSales - totalRefunds;
+
     const expensesByCategory: Record<string, number> = {};
     for (const e of expenses) {
       expensesByCategory[e.category] = (expensesByCategory[e.category] || 0) + (e.amount || 0);
@@ -92,6 +106,8 @@ export async function GET(request: NextRequest) {
         summary: {
           receipts: receipts.length,
           paidReceipts: paidReceipts.length,
+          grossSales,
+          totalRefunds,
           totalSales,
           totalTips,
           totalExpenses,
@@ -111,7 +127,20 @@ export async function GET(request: NextRequest) {
             (s: number, p: any) => s + (p.amount || 0),
             0
           ),
+          giftCard: payments.filter((p) => p.method === "giftcard").reduce(
+            (s: number, p: any) => s + (p.amount || 0),
+            0
+          ),
         },
+        refunds: (refunds || []).map((r: any) => ({
+          id: r.id,
+          orderId: r.order_id,
+          receiptId: r.receipt_id,
+          amount: r.amount,
+          reason: r.reason,
+          createdBy: r.created_by,
+          createdAt: r.created_at,
+        })),
         expenses: {
           total: totalExpenses,
           byCategory: expensesByCategory,

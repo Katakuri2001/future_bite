@@ -227,6 +227,15 @@ export interface StaffMember {
   shift?: string;
 }
 
+export interface ReceiptPayment {
+  id: string;
+  amount: number;
+  method: string;
+  tipAmount?: number;
+  createdBy?: string | null;
+  createdAt?: string | null;
+}
+
 export interface Receipt {
   id: string;
   receiptNo: string;
@@ -242,7 +251,7 @@ export interface Receipt {
   tax: number;
   serviceCharge: number;
   total: number;
-  paymentMethod: "cash" | "card" | "qr";
+  paymentMethod: "cash" | "card" | "qr" | "giftcard";
   receiptType: "e" | "physical";
   createdBy: string;
   createdAt: string;
@@ -255,6 +264,9 @@ export interface Receipt {
   deliveryAddress?: string | null;
   deliveryFee?: number;
   deliveryStatus?: string | null;
+  refundedAt?: string | null;
+  refundReason?: string | null;
+  payments?: ReceiptPayment[];
   items: ReceiptItem[];
 }
 

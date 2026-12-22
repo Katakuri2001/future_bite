@@ -492,23 +492,45 @@ CREATE TABLE IF NOT EXISTS menu_set_items (
 CREATE INDEX IF NOT EXISTS idx_menu_set_items_set ON menu_set_items(menu_set_id);
 CREATE INDEX IF NOT EXISTS idx_menu_set_items_dish ON menu_set_items(dish_id);
 
--- Gift cards (migration 015)
+-- Gift cards (migration 015, void/audit columns migration 017)
 CREATE TABLE IF NOT EXISTS gift_cards (
   id TEXT PRIMARY KEY,
   branch_id TEXT NOT NULL DEFAULT 'default-branch',
   code TEXT NOT NULL UNIQUE,
   balance INTEGER NOT NULL DEFAULT 0,
   original_amount INTEGER NOT NULL,
-  status TEXT NOT NULL DEFAULT 'active',   -- active|redeemed|expired
+  status TEXT NOT NULL DEFAULT 'active',   -- active|redeemed|expired|voided
   purchaser_name TEXT,
   purchaser_email TEXT,
   purchased_at TEXT,
   redeemed_at TEXT,
+  voided_at TEXT,
+  voided_by TEXT,
+  void_reason TEXT,
+  created_by TEXT,
   created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   FOREIGN KEY (branch_id) REFERENCES branches(id)
 );
 CREATE INDEX IF NOT EXISTS idx_gift_cards_code ON gift_cards(code);
 CREATE INDEX IF NOT EXISTS idx_gift_cards_status ON gift_cards(status);
+
+-- Gift card audit ledger (migration 017)
+CREATE TABLE IF NOT EXISTS gift_card_events (
+  id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL DEFAULT 'default-branch',
+  gift_card_id TEXT NOT NULL,
+  event_type TEXT NOT NULL,           -- sold|redeemed|voided
+  amount INTEGER NOT NULL DEFAULT 0,
+  receipt_id TEXT,
+  note TEXT,
+  created_by TEXT,
+  created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  FOREIGN KEY (branch_id) REFERENCES branches(id),
+  FOREIGN KEY (gift_card_id) REFERENCES gift_cards(id) ON DELETE CASCADE,
+  FOREIGN KEY (receipt_id) REFERENCES receipts(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gift_card_events_card ON gift_card_events(gift_card_id);
+CREATE INDEX IF NOT EXISTS idx_gift_card_events_created ON gift_card_events(created_at);
 
 
 -- Tips (migration 014)

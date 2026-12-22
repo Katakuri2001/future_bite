@@ -3705,19 +3705,26 @@ export async function getReceipt(id: string): Promise<any | null> {
   if (!row) return null;
   let items: any[] = [];
   let orderMeta: any = null;
+  let payments: any[] = [];
   if (row.order_id) {
     const db = getDB();
-    const [itemsRes, orderRow] = await Promise.all([
+    const [itemsRes, orderRow, paymentsRes] = await Promise.all([
       db
         .prepare("SELECT * FROM order_items WHERE order_id = ?")
         .bind(row.order_id)
         .all<any>(),
       db
         .prepare(
-          "SELECT order_type, delivery_address, delivery_fee, delivery_status, delivery_status_updated_at FROM orders WHERE id = ?"
+          "SELECT order_type, delivery_address, delivery_fee, delivery_status, delivery_status_updated_at, status, payment_status, refunded_at, refund_reason FROM orders WHERE id = ?"
         )
         .bind(row.order_id)
         .first<any>(),
+      db
+        .prepare(
+          "SELECT id, amount, method, tip_amount, created_by, created_at FROM payments WHERE receipt_id = ? ORDER BY created_at ASC"
+        )
+        .bind(row.id)
+        .all<any>(),
     ]);
     items = (itemsRes.results || []).map((it: any) => ({
       id: it.id,
@@ -3728,6 +3735,29 @@ export async function getReceipt(id: string): Promise<any | null> {
       addons: safeJson(it.addons),
     }));
     orderMeta = orderRow;
+    payments = (paymentsRes.results || []).map((p: any) => ({
+      id: p.id,
+      amount: p.amount,
+      method: p.method,
+      tipAmount: p.tip_amount || 0,
+      createdBy: p.created_by || null,
+      createdAt: p.created_at,
+    }));
+  } else {
+    const { results } = await getDB()
+      .prepare(
+        "SELECT id, amount, method, tip_amount, created_by, created_at FROM payments WHERE receipt_id = ? ORDER BY created_at ASC"
+      )
+      .bind(row.id)
+      .all<any>();
+    payments = (results || []).map((p: any) => ({
+      id: p.id,
+      amount: p.amount,
+      method: p.method,
+      tipAmount: p.tip_amount || 0,
+      createdBy: p.created_by || null,
+      createdAt: p.created_at,
+    }));
   }
   return {
     id: row.id,
@@ -3756,6 +3786,9 @@ export async function getReceipt(id: string): Promise<any | null> {
     deliveryAddress: orderMeta?.delivery_address || null,
     deliveryFee: orderMeta?.delivery_fee || 0,
     deliveryStatus: orderMeta?.delivery_status || null,
+    refundedAt: orderMeta?.refunded_at || row.voided_at || null,
+    refundReason: orderMeta?.refund_reason || row.void_reason || null,
+    payments,
     items,
   };
 }
@@ -3764,13 +3797,15 @@ export async function listReceipts(
   opts: { limit?: number; from?: string } = {}
 ): Promise<any[]> {
   const limit = opts.limit || 100;
-  let sql = "SELECT * FROM receipts";
+  let sql = `SELECT r.*, o.status AS order_status, o.payment_status AS order_payment_status, o.refunded_at, o.refund_reason
+               FROM receipts r
+               LEFT JOIN orders o ON o.id = r.order_id`;
   const params: any[] = [];
   if (opts.from) {
-    sql += " WHERE created_at >= ?";
+    sql += " WHERE r.created_at >= ?";
     params.push(opts.from);
   }
-  sql += " ORDER BY created_at DESC LIMIT ?";
+  sql += " ORDER BY r.created_at DESC LIMIT ?";
   params.push(limit);
   const { results } = await getDB().prepare(sql).bind(...params).all<any>();
   return results.map((r: any) => ({
@@ -3790,6 +3825,11 @@ export async function listReceipts(
     receiptType: r.receipt_type,
     createdBy: r.created_by,
     createdAt: r.created_at,
+    status: r.status || "paid",
+    orderStatus: r.order_status || null,
+    paymentStatus: r.order_payment_status || null,
+    refundedAt: r.refunded_at || null,
+    refundReason: r.refund_reason || null,
   }));
 }
 
@@ -3936,10 +3976,40 @@ function slugify(text: string): string {
  * so the money is accounted for. A gift card can be redeemed against any bill
  * until its balance reaches zero.
  */
+async function recordGiftCardEvent(data: {
+  giftCardId: string;
+  eventType: "sold" | "redeemed" | "voided";
+  amount: number;
+  receiptId?: string | null;
+  note?: string | null;
+  createdBy?: string | null;
+}): Promise<void> {
+  const db = getDB();
+  const id = `gce-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  await db
+    .prepare(
+      `INSERT INTO gift_card_events (id, branch_id, gift_card_id, event_type, amount, receipt_id, note, created_by)
+       VALUES (?, 'default-branch', ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      id,
+      data.giftCardId,
+      data.eventType,
+      Math.max(0, Math.round(data.amount)),
+      data.receiptId || null,
+      data.note || null,
+      data.createdBy || null
+    )
+    .run();
+}
+
 export async function createGiftCard(data: {
   amount: number;
   purchaserName?: string;
   purchaserEmail?: string;
+  createdBy?: string;
+  paymentMethod?: string;
+  note?: string;
 }): Promise<any> {
   const db = getDB();
   const amount = Math.max(0, Math.round(data.amount));
@@ -3947,14 +4017,27 @@ export async function createGiftCard(data: {
 
   const id = `gift-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const code = `GC-${generateToken().slice(0, 8).toUpperCase()}`;
+  const purchaserName = data.purchaserName?.trim() || null;
+  const purchaserEmail = data.purchaserEmail?.trim().toLowerCase() || null;
+  const createdBy = data.createdBy || null;
+  const noteParts = [data.paymentMethod ? `Payment: ${data.paymentMethod}` : null, data.note?.trim() || null].filter(Boolean);
+  const note = noteParts.length > 0 ? noteParts.join(" · ") : null;
 
   await db
     .prepare(
-      `INSERT INTO gift_cards (id, branch_id, code, balance, original_amount, status, purchaser_name, purchaser_email, purchased_at)
-       VALUES (?, 'default-branch', ?, ?, ?, 'active', ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))`
+      `INSERT INTO gift_cards (id, branch_id, code, balance, original_amount, status, purchaser_name, purchaser_email, purchased_at, created_by)
+       VALUES (?, 'default-branch', ?, ?, ?, 'active', ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'), ?)`
     )
-    .bind(id, code, amount, amount, data.purchaserName || null, data.purchaserEmail || null)
+    .bind(id, code, amount, amount, purchaserName, purchaserEmail, createdBy)
     .run();
+
+  await recordGiftCardEvent({
+    giftCardId: id,
+    eventType: "sold",
+    amount,
+    note,
+    createdBy,
+  });
 
   return db.prepare("SELECT * FROM gift_cards WHERE id = ?").bind(id).first<any>();
 }
@@ -4015,27 +4098,55 @@ export async function redeemGiftCard(data: {
   const applyAmount = Math.min(card.balance, remaining);
   if (applyAmount <= 0) throw new Error("No remaining balance to pay on this bill");
 
-  // Record payment through the canonical path so points/coupon/stock/table are
-  // settled exactly once when the bill becomes fully paid.
-  const paymentResult = await recordPayment({
-    receiptId: data.receiptId,
-    amount: applyAmount,
-    method: "giftcard",
-    createdBy: data.createdBy,
-  });
-
+  // Reserve the card balance first (conditional) so balances cannot go negative
+  // and a concurrent redemption cannot double-spend the same funds.
   const newBalance = card.balance - applyAmount;
   const newStatus = newBalance <= 0 ? "redeemed" : card.status;
-
-  await db
+  const reserved = await db
     .prepare(
       `UPDATE gift_cards SET balance = ?, status = ?,
               redeemed_at = CASE WHEN ? <= 0 THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE redeemed_at END,
               updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-         WHERE id = ?`
+         WHERE id = ? AND status = 'active' AND balance >= ?`
     )
-    .bind(newBalance, newStatus, newBalance, card.id)
+    .bind(newBalance, newStatus, newBalance, card.id, applyAmount)
     .run();
+  const changes = (reserved as any)?.meta?.changes;
+  if (changes === 0) {
+    throw new Error("Gift card balance changed; please try again");
+  }
+
+  // Record payment through the canonical path so points/coupon/stock/table are
+  // settled exactly once when the bill becomes fully paid.
+  let paymentResult: { fullyPaid: boolean; pointsEarned: number };
+  try {
+    paymentResult = await recordPayment({
+      receiptId: data.receiptId,
+      amount: applyAmount,
+      method: "giftcard",
+      createdBy: data.createdBy,
+    });
+  } catch (e) {
+    // Restore reserved balance if payment recording failed.
+    await db
+      .prepare(
+        `UPDATE gift_cards SET balance = balance + ?, status = 'active',
+                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+           WHERE id = ?`
+      )
+      .bind(applyAmount, card.id)
+      .run();
+    throw e;
+  }
+
+  await recordGiftCardEvent({
+    giftCardId: card.id,
+    eventType: "redeemed",
+    amount: applyAmount,
+    receiptId: data.receiptId,
+    note: `Redeemed against receipt ${receipt.receipt_no || data.receiptId}`,
+    createdBy: data.createdBy || null,
+  });
 
   await notifyRealtime({ type: "receipts" });
 
@@ -4052,16 +4163,8 @@ export async function redeemGiftCard(data: {
   };
 }
 
-export async function listGiftCards(): Promise<any[]> {
-  const db = getDB();
-  const { results } = await db
-    .prepare(
-      `SELECT id, code, balance, original_amount, status, purchaser_name, purchaser_email, purchased_at, redeemed_at, created_at
-         FROM gift_cards
-         ORDER BY created_at DESC`
-    )
-    .all<any>();
-  return (results || []).map((r: any) => ({
+function mapGiftCardRow(r: any) {
+  return {
     id: r.id,
     code: r.code,
     balance: r.balance,
@@ -4071,6 +4174,92 @@ export async function listGiftCards(): Promise<any[]> {
     purchaserEmail: r.purchaser_email,
     purchasedAt: r.purchased_at,
     redeemedAt: r.redeemed_at,
+    voidedAt: r.voided_at || null,
+    voidedBy: r.voided_by || null,
+    voidReason: r.void_reason || null,
+    createdBy: r.created_by || null,
     createdAt: r.created_at,
-  }));
+  };
+}
+
+export async function listGiftCards(): Promise<any[]> {
+  const db = getDB();
+  const { results } = await db
+    .prepare(
+      `SELECT id, code, balance, original_amount, status, purchaser_name, purchaser_email, purchased_at, redeemed_at, voided_at, voided_by, void_reason, created_by, created_at
+         FROM gift_cards
+         ORDER BY created_at DESC`
+    )
+    .all<any>();
+  return (results || []).map(mapGiftCardRow);
+}
+
+export async function getGiftCardDetail(id: string): Promise<{ card: any; events: any[] } | null> {
+  const db = getDB();
+  const row = await db
+    .prepare(
+      `SELECT id, code, balance, original_amount, status, purchaser_name, purchaser_email, purchased_at, redeemed_at, voided_at, voided_by, void_reason, created_by, created_at
+         FROM gift_cards WHERE id = ?`
+    )
+    .bind(id)
+    .first<any>();
+  if (!row) return null;
+  const { results } = await db
+    .prepare(
+      `SELECT e.id, e.event_type, e.amount, e.receipt_id, e.note, e.created_by, e.created_at,
+              r.receipt_no
+         FROM gift_card_events e
+         LEFT JOIN receipts r ON r.id = e.receipt_id
+        WHERE e.gift_card_id = ?
+        ORDER BY e.created_at DESC`
+    )
+    .bind(id)
+    .all<any>();
+  return {
+    card: mapGiftCardRow(row),
+    events: (results || []).map((e: any) => ({
+      id: e.id,
+      eventType: e.event_type,
+      amount: e.amount,
+      receiptId: e.receipt_id,
+      receiptNo: e.receipt_no || null,
+      note: e.note,
+      createdBy: e.created_by,
+      createdAt: e.created_at,
+    })),
+  };
+}
+
+export async function voidGiftCard(data: {
+  id: string;
+  reason: string;
+  voidedBy?: string;
+}): Promise<any> {
+  const db = getDB();
+  const row = await db.prepare("SELECT * FROM gift_cards WHERE id = ?").bind(data.id).first<any>();
+  if (!row) throw new Error("Gift card not found");
+  if (row.status === "voided") throw new Error("Gift card is already voided");
+  if (row.status === "redeemed") throw new Error("A fully redeemed gift card cannot be voided");
+
+  const reason = data.reason.trim();
+  if (!reason) throw new Error("Void reason is required");
+
+  await db
+    .prepare(
+      `UPDATE gift_cards
+          SET status = 'voided', voided_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), voided_by = ?, void_reason = ?
+        WHERE id = ?`
+    )
+    .bind(data.voidedBy || null, reason, data.id)
+    .run();
+
+  await recordGiftCardEvent({
+    giftCardId: data.id,
+    eventType: "voided",
+    amount: row.balance || 0,
+    note: reason,
+    createdBy: data.voidedBy || null,
+  });
+
+  return getGiftCardDetail(data.id);
 }

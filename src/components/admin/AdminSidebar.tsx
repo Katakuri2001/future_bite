@@ -23,6 +23,7 @@ import {
   Clock,
   Wallet,
   Gift,
+  FileText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSidebarCollapsed } from "@/lib/useSidebarCollapsed";
@@ -47,6 +48,7 @@ const navItems: {
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3, roles: ["admin", "manager"] },
   { href: "/admin/expenses", label: "Expenses", icon: Wallet, roles: ["admin"] },
   { href: "/admin/gift-cards", label: "Gift Cards", icon: Gift, roles: ["admin", "manager", "cashier"] },
+  { href: "/admin/z-report", label: "Z-Report", icon: FileText, roles: ["admin", "manager"] },
   { href: "/pos", label: "POS", icon: CreditCard, roles: ["admin", "manager", "cashier"] },
   { href: "/receipts", label: "Receipts", icon: Receipt, roles: ["admin", "manager", "cashier"] },
   { href: "/admin/settings", label: "Settings", icon: Settings, roles: ["admin"] },

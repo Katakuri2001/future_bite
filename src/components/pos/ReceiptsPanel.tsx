@@ -25,6 +25,7 @@ import { cn, formatKyat } from "@/lib/utils";
 interface BillItem {
   id: string;
   receiptNo: string;
+  orderId: string;
   orderNumber: string;
   customerName: string;
   tableNumber: number | null;
@@ -61,6 +62,9 @@ export default function ReceiptsPanel() {
   const [flash, setFlash] = useState<string | null>(null);
   const [giftCodeByBill, setGiftCodeByBill] = useState<Record<string, string>>({});
   const [giftBusyId, setGiftBusyId] = useState<string | null>(null);
+  const [refundOpenId, setRefundOpenId] = useState<string | null>(null);
+  const [refundReasonByBill, setRefundReasonByBill] = useState<Record<string, string>>({});
+  const [refundBusyId, setRefundBusyId] = useState<string | null>(null);
 
   const load = useCallback(async (which: "unpaid" | "today") => {
     try {
@@ -180,6 +184,40 @@ useEffect(() => {
     }
   }
 
+  async function refundBill(bill: BillItem) {
+    const reason = (refundReasonByBill[bill.id] || "").trim();
+    if (reason.length < 3) {
+      setError("Refund reason is required (at least 3 characters).");
+      return;
+    }
+    if (!window.confirm(`Refund ${bill.receiptNo} for ${formatKyat(bill.total)}? This records a full refund and reverses loyalty points.`)) {
+      return;
+    }
+    setRefundBusyId(bill.id);
+    setError(null);
+    try {
+      const res = await fetch("/api/pos/refunds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: bill.orderId, reason }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setError(data.error || "Could not refund bill");
+        return;
+      }
+      setFlash(`${bill.receiptNo} refunded (${formatKyat(bill.total)})`);
+      setTimeout(() => setFlash(null), 4000);
+      setRefundOpenId(null);
+      setRefundReasonByBill((m) => ({ ...m, [bill.id]: "" }));
+      await load(scope);
+    } catch {
+      setError("Connection error — refund was not recorded.");
+    } finally {
+      setRefundBusyId(null);
+    }
+  }
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -256,6 +294,7 @@ useEffect(() => {
               {g.items.map((b) => {
                 const isVoid = b.status === "void";
                 const isPaid = b.status === "paid";
+                const isRefunded = b.status === "refunded";
                 return (
                   <div
                     key={b.id}
@@ -278,9 +317,10 @@ useEffect(() => {
                             minute: "2-digit",
                           })}
                           {b.status === "paid" && b.paymentMethod
-                            ? ` · paid by ${b.paymentMethod}`
+                            ? ` · paid by ${b.paymentMethod === "giftcard" ? "gift card" : b.paymentMethod}`
                             : ""}
                           {isVoid ? " · void" : ""}
+                          {isRefunded ? " · refunded" : ""}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
@@ -295,7 +335,7 @@ useEffect(() => {
                       </div>
                     </div>
 
-                    {!isVoid && (
+                    {!isVoid && !isRefunded && (
                       <div className="space-y-1.5 mt-2">
                         <div className="flex gap-1.5">
                           {!isPaid && (
@@ -342,7 +382,42 @@ useEffect(() => {
                               <RotateCcw size={10} />+{b.pointsEarned} pts
                             </span>
                           )}
+                          {isPaid && (
+                            <button
+                              onClick={() => setRefundOpenId((v) => (v === b.id ? null : b.id))}
+                              disabled={refundBusyId === b.id}
+                              className="px-2 py-1.5 text-[10px] uppercase tracking-wider border border-border-light text-ivory-dim hover:border-error hover:text-error transition-colors disabled:opacity-50"
+                              title="Refund this paid bill"
+                            >
+                              Refund
+                            </button>
+                          )}
                         </div>
+
+                        {isPaid && refundOpenId === b.id && (
+                          <div className="border border-error/20 bg-error/5 p-2 space-y-2">
+                            <p className="text-[10px] text-ivory-dim">
+                              Full refund of <span className="text-ivory">{formatKyat(b.total)}</span>. This reverses loyalty points/coupons. Reason is required.
+                            </p>
+                            <div className="flex gap-1.5">
+                              <input
+                                value={refundReasonByBill[b.id] || ""}
+                                onChange={(e) => setRefundReasonByBill((m) => ({ ...m, [b.id]: e.target.value }))}
+                                placeholder="Refund reason"
+                                maxLength={500}
+                                className="flex-1 min-w-0 bg-bg border border-border-light text-ivory px-2 py-1.5 text-[10px] focus:border-gold focus:outline-none placeholder:text-ivory-dim/40"
+                              />
+                              <button
+                                onClick={() => refundBill(b)}
+                                disabled={refundBusyId === b.id || (refundReasonByBill[b.id] || "").trim().length < 3}
+                                className="px-2.5 py-1.5 text-[10px] uppercase tracking-wider border border-error/40 text-error hover:bg-error/10 transition-colors disabled:opacity-50 inline-flex items-center gap-1"
+                              >
+                                {refundBusyId === b.id ? <Loader2 size={10} className="animate-spin" /> : null}
+                                Confirm refund
+                              </button>
+                            </div>
+                          </div>
+                        )}
 
                         {!isPaid && (
                           <div className="flex gap-1.5">

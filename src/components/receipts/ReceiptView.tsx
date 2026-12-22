@@ -191,10 +191,40 @@ export default function ReceiptView({ receipt }: { receipt: Receipt }) {
         </div>
       )}
 
-      {/* Payment */}
-      <div className="border-t-2 border-dashed border-neutral-800 pt-3 pb-4 flex justify-between uppercase tracking-wider">
-        <span>Paid via {receipt.paymentMethod}</span>
-        <span>{receipt.receiptType === "e" ? "E-RECEIPT" : "RECEIPT"}</span>
+      {/* Payments */}
+      <div className="border-t-2 border-dashed border-neutral-800 pt-3 pb-3 space-y-1">
+        <div className="flex justify-between uppercase tracking-wider">
+          <span>Status</span>
+          <span>{(receipt.status || "paid").toUpperCase()}</span>
+        </div>
+        {receipt.payments && receipt.payments.length > 0 ? (
+          <div className="pt-1 space-y-1">
+            <p className="text-neutral-500 uppercase tracking-wider">Payments</p>
+            {receipt.payments.map((p) => (
+              <div key={p.id} className="flex justify-between">
+                <span>
+                  {p.method === "giftcard" ? "Gift card" : p.method.toUpperCase()}
+                  {p.createdAt ? ` · ${new Date(p.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}
+                </span>
+                <span>{formatPrice(p.amount)}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex justify-between uppercase tracking-wider">
+            <span>Paid via {receipt.paymentMethod === "giftcard" ? "Gift card" : receipt.paymentMethod}</span>
+            <span>{receipt.receiptType === "e" ? "E-RECEIPT" : "RECEIPT"}</span>
+          </div>
+        )}
+        {receipt.refundedAt && (
+          <div className="pt-2 text-neutral-700 space-y-0.5">
+            <div className="flex justify-between">
+              <span>Refunded</span>
+              <span>{new Date(receipt.refundedAt).toLocaleString()}</span>
+            </div>
+            {receipt.refundReason && <p className="text-neutral-500">Reason: {receipt.refundReason}</p>}
+          </div>
+        )}
       </div>
 
       {/* Footer */}
