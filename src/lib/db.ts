@@ -279,14 +279,25 @@ export async function getSession(token: string): Promise<SessionRecord | null> {
   if (cached) {
     try {
       const record = JSON.parse(cached) as SessionRecord;
-      // Enforce stored expiry (not only KV TTL). Legacy records without
-      // expiresAt fall through to the D1 check so we can rehydrate safely.
-      if (record.expiresAt && !isSessionExpired(record.expiresAt)) {
-        return record;
-      }
       if (record.expiresAt && isSessionExpired(record.expiresAt)) {
         await kv.delete(`session:${token}`);
         return null;
+      }
+      if (record.expiresAt && !isSessionExpired(record.expiresAt)) {
+        // D1 is the revocation source of truth. A KV delete can fail after
+        // logout/logout-all removes D1 rows, so confirm the durable row exists
+        // before trusting a non-expired KV cache hit.
+        const row = await getDB()
+          .prepare(
+            "SELECT token FROM sessions WHERE token = ? AND expires_at > ?"
+          )
+          .bind(token, new Date().toISOString())
+          .first<{ token: string }>();
+        if (!row) {
+          await kv.delete(`session:${token}`);
+          return null;
+        }
+        return record;
       }
       // missing expiresAt: fall through to D1
     } catch {
@@ -346,8 +357,8 @@ export async function deleteSessionsForUser(userId: string): Promise<number> {
       try {
         await kv.delete(`session:${t}`);
       } catch {
-        // Best-effort: KV entries also expire by TTL and getSession() rechecks
-        // D1/expiry, so a missed KV delete is not a revocation hole.
+        // Best-effort: getSession() verifies D1 on KV hits, so a missed KV
+        // delete does not resurrect a revoked session (D1 row is already gone).
       }
     })
   );
