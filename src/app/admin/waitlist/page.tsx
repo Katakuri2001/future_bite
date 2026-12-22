@@ -24,6 +24,17 @@ const statusColors: Record<string, string> = {
   cancelled: "bg-ivory-dim/20 text-ivory-dim",
 };
 
+function formatCreatedAt(value: string) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value || "—";
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export default function AdminWaitlistPage() {
   const [entries, setEntries] = useState<WaitlistEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,6 +47,7 @@ export default function AdminWaitlistPage() {
       const res = await fetch("/api/waitlist");
       const data = await res.json();
       if (data.success) setEntries(data.data || []);
+      else setError(data.error || "Could not load waitlist.");
     } catch {
       setError("Could not load waitlist.");
     } finally {
@@ -44,24 +56,34 @@ export default function AdminWaitlistPage() {
   };
 
   useEffect(() => {
-    void load(); // eslint-disable-line react-hooks/set-state-in-effect -- initial data fetch
+    void load();
   }, []);
 
-  async function seat(id: string) {
+  async function seat(id: string, override = false) {
     const tableNumber = Number(tableById[id]);
     if (!tableNumber || tableNumber < 1) {
       setError("Enter a table number to seat this guest.");
       return;
     }
+    const entry = entries.find((e) => e.id === id);
     setBusyId(id);
     setError(null);
     try {
       const res = await fetch(`/api/waitlist/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "seat", tableNumber }),
+        body: JSON.stringify({ action: "seat", tableNumber, override }),
       });
       const data = await res.json();
+      if (!data.success && data.conflict && !override) {
+        const ok = window.confirm(
+          `${data.error || "Table is occupied."}\n\nSeat ${entry?.name || "this guest"} at table ${tableNumber} anyway?`
+        );
+        if (ok) {
+          await seat(id, true);
+        }
+        return;
+      }
       if (!data.success) {
         setError(data.error || "Could not seat guest");
         return;
@@ -123,6 +145,7 @@ export default function AdminWaitlistPage() {
                 <tr className="border-b border-border/50">
                   <th className="text-left text-[10px] tracking-[0.1em] uppercase text-ivory-dim px-4 py-3">Guest</th>
                   <th className="text-left text-[10px] tracking-[0.1em] uppercase text-ivory-dim px-4 py-3">Party</th>
+                  <th className="text-left text-[10px] tracking-[0.1em] uppercase text-ivory-dim px-4 py-3">Arrived</th>
                   <th className="text-left text-[10px] tracking-[0.1em] uppercase text-ivory-dim px-4 py-3">Preferred</th>
                   <th className="text-left text-[10px] tracking-[0.1em] uppercase text-ivory-dim px-4 py-3">Status</th>
                   <th className="text-left text-[10px] tracking-[0.1em] uppercase text-ivory-dim px-4 py-3">Action</th>
@@ -130,17 +153,21 @@ export default function AdminWaitlistPage() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td className="px-4 py-6 text-ivory-dim text-sm" colSpan={5}>Loading…</td></tr>
+                  <tr><td className="px-4 py-6 text-ivory-dim text-sm" colSpan={6}>Loading…</td></tr>
                 ) : entries.length === 0 ? (
-                  <tr><td className="px-4 py-6 text-ivory-dim text-sm" colSpan={5}>No waitlist entries.</td></tr>
+                  <tr><td className="px-4 py-6 text-ivory-dim text-sm" colSpan={6}>No waitlist entries.</td></tr>
                 ) : entries.map((e) => (
                   <tr key={e.id} className="border-b border-border/30 hover:bg-surface-elevated transition-colors">
                     <td className="px-4 py-3">
                       <p className="text-ivory text-sm">{e.name}</p>
-                      <p className="text-ivory-dim text-xs">{e.phone || "—"}</p>
+                      <p className="text-ivory-dim text-xs">{e.phone || "No phone"}</p>
                     </td>
-                    <td className="px-4 py-3 text-ivory text-sm">{e.partySize}</td>
-                    <td className="px-4 py-3 text-ivory-muted text-sm">{e.preferredTime || "Any"} · {e.experience}</td>
+                    <td className="px-4 py-3">
+                      <p className="text-ivory text-sm">{e.partySize} guest{e.partySize === 1 ? "" : "s"}</p>
+                      <p className="text-ivory-dim text-xs capitalize">{e.experience || "standard"}</p>
+                    </td>
+                    <td className="px-4 py-3 text-ivory-muted text-sm">{formatCreatedAt(e.createdAt)}</td>
+                    <td className="px-4 py-3 text-ivory-muted text-sm">{e.preferredTime || "Any time"}</td>
                     <td className="px-4 py-3">
                       <span className={cn("text-[10px] uppercase tracking-wider px-2 py-1 inline-block", statusColors[e.status] || "bg-ivory-dim/20 text-ivory-dim")}>
                         {e.status}{e.seatedTable ? ` · T${e.seatedTable}` : ""}

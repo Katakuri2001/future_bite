@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
-import { seatWaitlistedGuest, cancelWaitlistEntry } from "@/lib/db";
+import { seatWaitlistedGuest, cancelWaitlistEntry, getDB } from "@/lib/db";
 import { assertSameOrigin } from "@/lib/csrf";
+import { isSeatConflict } from "@/lib/reservation-lifecycle";
 
 const schema = z.object({
   action: z.enum(["seat", "cancel"]),
   tableNumber: z.number().int().positive().optional(),
+  override: z.boolean().optional(),
 });
 
 export async function PATCH(
@@ -44,6 +46,23 @@ export async function PATCH(
         return NextResponse.json(
           { success: false, error: "tableNumber is required to seat a guest" },
           { status: 400 }
+        );
+      }
+      const db = getDB();
+      const table = await db
+        .prepare("SELECT number, status FROM tables WHERE number = ?")
+        .bind(parsed.data.tableNumber)
+        .first<{ number: number; status: string }>();
+      if (table && isSeatConflict(table.status) && !parsed.data.override) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Table ${table.number} is currently ${table.status}. Override to seat anyway.`,
+            conflict: true,
+            tableNumber: table.number,
+            tableStatus: table.status,
+          },
+          { status: 409 }
         );
       }
       const updated = await seatWaitlistedGuest(id, parsed.data.tableNumber);

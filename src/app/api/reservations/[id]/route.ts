@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
-import { getDB } from "@/lib/db";
+import { getDB, setTableStatusByNumber } from "@/lib/db";
 import { assertSameOrigin } from "@/lib/csrf";
+import { canTransitionReservation, isSeatConflict } from "@/lib/reservation-lifecycle";
 
 const schema = z.object({
   status: z.enum(["confirmed", "seated", "completed", "cancelled", "no-show"]),
+  override: z.boolean().optional(),
 });
 
 /**
@@ -43,7 +45,7 @@ export async function PATCH(
     );
   }
 
-  const { status } = parsed.data;
+  const { status, override } = parsed.data;
 
   try {
     const db = getDB();
@@ -58,30 +60,30 @@ export async function PATCH(
       );
     }
 
-    // Once a reservation has ended it stays that way: completed/cancelled/no-show
-    // are terminal states. A cancelled or no-show reservation cannot be revived.
-    if (current.status === "completed" || current.status === "cancelled" || current.status === "no-show") {
+    const transition = canTransitionReservation(current.status, status);
+    if (!transition.ok) {
       return NextResponse.json(
-        { success: false, error: `This reservation is already ${current.status}.` },
+        { success: false, error: transition.reason },
         { status: 409 }
       );
     }
 
-    // You cannot seat or complete a reservation that has been cancelled, nor
-    // cancel one that has already been seated/completed.
-    if (status === "cancelled" || status === "no-show") {
-      if (current.status !== "confirmed") {
+    // Seating onto an occupied table is a real-world conflict (double-seating).
+    // Surface it clearly; staff can override when they know it's intentional.
+    if (status === "seated" && current.table_number != null) {
+      const table = await db
+        .prepare("SELECT number, status FROM tables WHERE number = ?")
+        .bind(current.table_number)
+        .first<{ number: number; status: string }>();
+      if (table && isSeatConflict(table.status) && !override) {
         return NextResponse.json(
-          { success: false, error: `Only a confirmed reservation can be ${status}.` },
-          { status: 409 }
-        );
-      }
-    }
-
-    if (status === "seated" || status === "completed") {
-      if (current.status !== "confirmed") {
-        return NextResponse.json(
-          { success: false, error: `Only a confirmed reservation can be ${status}.` },
+          {
+            success: false,
+            error: `Table ${table.number} is currently ${table.status}. Override to seat anyway.`,
+            conflict: true,
+            tableNumber: table.number,
+            tableStatus: table.status,
+          },
           { status: 409 }
         );
       }
@@ -94,6 +96,10 @@ export async function PATCH(
       )
       .bind(status, id)
       .run();
+
+    if (status === "seated" && current.table_number != null) {
+      await setTableStatusByNumber(Number(current.table_number), "seated");
+    }
 
     const updated = await db
       .prepare("SELECT * FROM reservations WHERE id = ?")
