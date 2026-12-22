@@ -20,6 +20,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Award,
+  Clock,
+  Wallet,
+  Gift,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSidebarCollapsed } from "@/lib/useSidebarCollapsed";
@@ -33,6 +36,7 @@ const navItems: {
 }[] = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, roles: ["admin", "manager"] },
   { href: "/admin/reservations", label: "Reservations", icon: CalendarDays, roles: ["admin", "manager"] },
+  { href: "/admin/waitlist", label: "Waitlist", icon: Clock, roles: ["admin", "manager", "host"] },
   { href: "/admin/floor-plan", label: "Floor Plan", icon: Map, roles: ["admin", "manager"] },
   { href: "/admin/kitchen", label: "Kitchen", icon: ChefHat, roles: ["admin", "manager", "kitchen"] },
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag, roles: ["admin", "manager"] },
@@ -41,6 +45,8 @@ const navItems: {
   { href: "/admin/staff", label: "Staff", icon: Users, roles: ["admin"] },
   { href: "/admin/royal-customers", label: "Royal Customers", icon: Award, roles: ["admin", "manager"] },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3, roles: ["admin", "manager"] },
+  { href: "/admin/expenses", label: "Expenses", icon: Wallet, roles: ["admin"] },
+  { href: "/admin/gift-cards", label: "Gift Cards", icon: Gift, roles: ["admin", "manager", "cashier"] },
   { href: "/pos", label: "POS", icon: CreditCard, roles: ["admin", "manager", "cashier"] },
   { href: "/receipts", label: "Receipts", icon: Receipt, roles: ["admin", "manager", "cashier"] },
   { href: "/admin/settings", label: "Settings", icon: Settings, roles: ["admin"] },

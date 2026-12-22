@@ -181,6 +181,13 @@ ALTER TABLE orders ADD COLUMN opened_by TEXT;
 CREATE INDEX IF NOT EXISTS idx_orders_payment ON orders(payment_status);
 CREATE INDEX IF NOT EXISTS idx_orders_table_open ON orders(table_number, payment_status);
 
+-- Delivery / takeaway (migration 013)
+ALTER TABLE orders ADD COLUMN order_type TEXT NOT NULL DEFAULT 'dine-in';
+ALTER TABLE orders ADD COLUMN delivery_address TEXT;
+ALTER TABLE orders ADD COLUMN delivery_fee INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN delivery_status TEXT; -- pending|preparing|out_for_delivery|delivered|failed|cancelled
+CREATE INDEX IF NOT EXISTS idx_orders_type ON orders(order_type);
+
 -- =============================================
 -- ORDER ITEMS
 -- =============================================
@@ -499,3 +506,20 @@ CREATE TABLE IF NOT EXISTS gift_cards (
 );
 CREATE INDEX IF NOT EXISTS idx_gift_cards_code ON gift_cards(code);
 CREATE INDEX IF NOT EXISTS idx_gift_cards_status ON gift_cards(status);
+
+
+-- Tips (migration 014)
+ALTER TABLE payments ADD COLUMN tip_amount INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS tips (
+  id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL DEFAULT 'default-branch',
+  receipt_id TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  created_by TEXT,
+  created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  FOREIGN KEY (branch_id) REFERENCES branches(id),
+  FOREIGN KEY (receipt_id) REFERENCES receipts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_tips_receipt ON tips(receipt_id);
+CREATE INDEX IF NOT EXISTS idx_tips_created ON tips(created_at);

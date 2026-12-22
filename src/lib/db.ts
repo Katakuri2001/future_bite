@@ -1619,7 +1619,7 @@ export async function awardLoyaltyPoints(
 async function issueEarnedCoupons(
   userId: string,
   orderId: string | null,
-  orderNumber?: string
+  _orderNumber?: string
 ): Promise<void> {
   const db = getDB();
   const user = await db
@@ -1795,6 +1795,19 @@ export async function listOrders(): Promise<any[]> {
     .prepare("SELECT * FROM orders ORDER BY created_at DESC")
     .all<any>();
   return await injectOrderItems(orders);
+}
+
+export async function updateDeliveryStatus(orderId: string, deliveryStatus: string): Promise<any | null> {
+  const allowed = new Set(["pending", "preparing", "out_for_delivery", "delivered", "failed", "cancelled"]);
+  if (!allowed.has(deliveryStatus)) throw new Error("Invalid delivery status");
+  const db = getDB();
+  const existing = await db.prepare("SELECT id, order_type FROM orders WHERE id = ?").bind(orderId).first<any>();
+  if (!existing) return null;
+  await db
+    .prepare("UPDATE orders SET delivery_status = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
+    .bind(deliveryStatus, orderId)
+    .run();
+  return await db.prepare("SELECT * FROM orders WHERE id = ?").bind(orderId).first<any>();
 }
 
 /** Transitions the kitchen may drive. `served` is deliberately absent. */
@@ -3153,7 +3166,6 @@ export async function issueTableBill(data: {
       ? total - baseShare * (splitCount - 1)
       : baseShare;
 
-    const ratio = shareTotal / total;
     const shareSubtotal = isLast
       ? subtotal - Math.round(subtotal / splitCount) * (splitCount - 1)
       : Math.round(subtotal / splitCount);

@@ -11,7 +11,7 @@
  */
 
 /** How long a session cookie and its server-side record stay valid. */
-export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24; // 24 hours
 
 export function sessionCookieOptions(maxAgeSeconds: number) {
   return {
