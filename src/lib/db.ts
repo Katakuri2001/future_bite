@@ -334,9 +334,23 @@ export async function deleteSessionsForUser(userId: string): Promise<number> {
     .bind(userId)
     .all<{ token: string }>();
   const tokens = (results || []).map((r) => r.token);
-  const kv = getKV();
-  await Promise.all(tokens.map((t) => kv.delete(`session:${t}`)));
+
+  // Delete D1 first (source of truth). If this fails, KV entries may still be
+  // removed below on retry, but we must not leave durable D1 rows behind that a
+  // cache miss could rehydrate into KV.
   await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId).run();
+
+  const kv = getKV();
+  await Promise.all(
+    tokens.map(async (t) => {
+      try {
+        await kv.delete(`session:${t}`);
+      } catch {
+        // Best-effort: KV entries also expire by TTL and getSession() rechecks
+        // D1/expiry, so a missed KV delete is not a revocation hole.
+      }
+    })
+  );
   return tokens.length;
 }
 
