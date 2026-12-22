@@ -3,12 +3,16 @@
 import Link from "next/link";
 import Image from "next/image";
 import { X, Minus, Plus, Trash2, ShoppingBag } from "lucide-react";
+import { useRef } from "react";
 import { useCart } from "@/context/CartContext";
 import { formatKyat } from "@/lib/utils";
+import { useDialogA11y } from "@/lib/hooks/useDialogA11y";
 
 export default function CartDrawer() {
   const { items, count, subtotal, isOpen, close, setQuantity, removeItem } =
     useCart();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y({ open: isOpen, onClose: close, containerRef: dialogRef });
 
   if (!isOpen) return null;
 
@@ -17,7 +21,14 @@ export default function CartDrawer() {
   const total = subtotal + tax + serviceCharge;
 
   return (
-    <div className="fixed inset-0 z-[100] flex justify-end">
+    <div
+      className="fixed inset-0 z-[100] flex justify-end"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Your order"
+      ref={dialogRef}
+      tabIndex={-1}
+    >
       {/* Scrim */}
       <button
         onClick={close}
@@ -26,14 +37,11 @@ export default function CartDrawer() {
       />
 
       <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label="Your order"
         className="relative w-full max-w-md bg-surface border-l border-border-light flex flex-col h-full"
       >
         <header className="flex items-center justify-between p-5 border-b border-border/50">
           <div className="flex items-center gap-3">
-            <ShoppingBag size={18} className="text-gold" strokeWidth={1.5} />
+            <ShoppingBag size={18} className="text-gold" strokeWidth={1.5} aria-hidden="true" />
             <h2 className="text-display text-lg text-ivory">Your Order</h2>
             {count > 0 && (
               <span className="text-xs bg-gold/15 text-gold border border-gold/30 px-2 py-0.5">
@@ -46,13 +54,13 @@ export default function CartDrawer() {
             aria-label="Close cart"
             className="text-ivory-dim hover:text-ivory transition-colors"
           >
-            <X size={20} strokeWidth={1.5} />
+            <X size={20} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </header>
 
         {items.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 p-8 text-center">
-            <ShoppingBag size={32} className="text-ivory-dim" strokeWidth={1} />
+            <ShoppingBag size={32} className="text-ivory-dim" strokeWidth={1} aria-hidden="true" />
             <p className="text-ivory-muted text-sm">Your order is empty.</p>
             <Link
               href="/menu"
@@ -100,9 +108,9 @@ export default function CartDrawer() {
                             aria-label={`Decrease ${item.name}`}
                             className="px-2.5 py-1.5 text-ivory-dim hover:text-gold transition-colors"
                           >
-                            <Minus size={13} />
+                            <Minus size={13} aria-hidden="true" />
                           </button>
-                          <span className="px-3 text-sm text-ivory tabular-nums">
+                          <span className="px-3 text-sm text-ivory tabular-nums" aria-label={`Quantity ${item.quantity}`}>
                             {item.quantity}
                           </span>
                           <button
@@ -110,7 +118,7 @@ export default function CartDrawer() {
                             aria-label={`Increase ${item.name}`}
                             className="px-2.5 py-1.5 text-ivory-dim hover:text-gold transition-colors"
                           >
-                            <Plus size={13} />
+                            <Plus size={13} aria-hidden="true" />
                           </button>
                         </div>
                         <button
@@ -118,7 +126,7 @@ export default function CartDrawer() {
                           aria-label={`Remove ${item.name}`}
                           className="text-ivory-dim hover:text-error transition-colors"
                         >
-                          <Trash2 size={14} strokeWidth={1.5} />
+                          <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
                         </button>
                       </div>
                     </div>

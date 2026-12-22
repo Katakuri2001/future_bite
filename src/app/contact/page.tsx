@@ -95,35 +95,40 @@ function ContactForm() {
     >
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div>
-          <label className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
+          <label htmlFor="contact-name" className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
             Name
           </label>
           <input
+            id="contact-name"
             type="text"
             name="name"
             required
+            autoComplete="name"
             className="w-full bg-bg border border-border-light text-ivory px-4 py-3 text-sm focus:border-gold focus:outline-none transition-colors"
             placeholder="Your name"
           />
         </div>
         <div>
-          <label className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
+          <label htmlFor="contact-email" className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
             Email
           </label>
           <input
+            id="contact-email"
             type="email"
             name="email"
             required
+            autoComplete="email"
             className="w-full bg-bg border border-border-light text-ivory px-4 py-3 text-sm focus:border-gold focus:outline-none transition-colors"
             placeholder="you@example.com"
           />
         </div>
       </div>
       <div>
-        <label className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
+        <label htmlFor="contact-subject" className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
           Subject
         </label>
         <input
+          id="contact-subject"
           type="text"
           name="subject"
           className="w-full bg-bg border border-border-light text-ivory px-4 py-3 text-sm focus:border-gold focus:outline-none transition-colors"
@@ -131,10 +136,11 @@ function ContactForm() {
         />
       </div>
       <div>
-        <label className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
+        <label htmlFor="contact-message" className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
           Message
         </label>
         <textarea
+          id="contact-message"
           name="message"
           rows={5}
           className="w-full bg-bg border border-border-light text-ivory px-4 py-3 text-sm focus:border-gold focus:outline-none transition-colors resize-none"

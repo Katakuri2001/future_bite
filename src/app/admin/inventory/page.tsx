@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { cn } from "@/lib/utils";
 import { Plus, Pencil, Trash2, X, ArrowDownRight, ArrowUpRight } from "lucide-react";
 import type { InventoryItem } from "@/lib/types";
+import { useDialogA11y } from "@/lib/hooks/useDialogA11y";
 
 interface TransactionRecord {
   id: string;
@@ -43,6 +44,8 @@ export default function AdminInventoryPage() {
   const [adjustId, setAdjustId] = useState<string | null>(null);
   const [fixing, setFixing] = useState(false);
   const [activeTx, setActiveTx] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y({ open: showForm, onClose: () => setShowForm(false), containerRef: dialogRef });
 
   const fetchData = () => {
     fetch("/api/admin/inventory")
@@ -320,8 +323,9 @@ export default function AdminInventoryPage() {
         )}
 
         {showForm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-            <form onSubmit={handleSubmit} className="bg-surface border border-border/50 w-full max-w-md max-h-[90vh] overflow-y-auto">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" ref={dialogRef} tabIndex={-1}>
+            <button type="button" className="absolute inset-0 cursor-default" aria-label="Close dialog" tabIndex={-1} onClick={() => setShowForm(false)} />
+            <form onSubmit={handleSubmit} role="dialog" aria-modal="true" aria-label={editingId ? "Edit ingredient" : "Add ingredient"} className="relative bg-surface border border-border/50 w-full max-w-md max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between p-5 border-b border-border/50">
                 <h2 className="text-sm font-bold text-ivory uppercase tracking-[0.15em]">
                   {editingId ? "Edit Ingredient" : "Add Ingredient"}
@@ -333,10 +337,11 @@ export default function AdminInventoryPage() {
 
               <div className="p-5 space-y-4">
                 <div>
-                  <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
+                  <label htmlFor="inventory-name" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
                     Ingredient Name
                   </label>
                   <input
+                    id="inventory-name"
                     type="text"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -348,8 +353,9 @@ export default function AdminInventoryPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Unit</label>
+                    <label htmlFor="inventory-unit" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Unit</label>
                     <select
+                      id="inventory-unit"
                       value={form.unit}
                       onChange={(e) => setForm({ ...form, unit: e.target.value })}
                       className="w-full bg-bg border border-border-light text-ivory px-3 py-2.5 text-sm focus:border-gold focus:outline-none"
@@ -360,8 +366,9 @@ export default function AdminInventoryPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Current Stock</label>
+                    <label htmlFor="inventory-stock" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Current Stock</label>
                     <input
+                      id="inventory-stock"
                       type="number"
                       step="any"
                       min={0}
@@ -375,8 +382,9 @@ export default function AdminInventoryPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Min. Stock</label>
+                    <label htmlFor="inventory-min-stock" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Min. Stock</label>
                     <input
+                      id="inventory-min-stock"
                       type="number"
                       step="any"
                       min={0}
@@ -386,8 +394,9 @@ export default function AdminInventoryPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Cost / Unit</label>
+                    <label htmlFor="inventory-cost" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Cost / Unit</label>
                     <input
+                      id="inventory-cost"
                       type="number"
                       step="any"
                       min={0}
@@ -399,8 +408,9 @@ export default function AdminInventoryPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Supplier</label>
+                  <label htmlFor="inventory-supplier" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Supplier</label>
                   <input
+                    id="inventory-supplier"
                     type="text"
                     value={form.supplier}
                     onChange={(e) => setForm({ ...form, supplier: e.target.value })}

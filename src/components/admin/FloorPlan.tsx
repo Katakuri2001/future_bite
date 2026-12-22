@@ -1,9 +1,10 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Pencil, Trash2, X } from "lucide-react";
 import type { FloorPlanTable, TableExperience, TableStatus } from "@/lib/types";
+import { useDialogA11y } from "@/lib/hooks/useDialogA11y";
 
 const statusColors: Record<string, string> = {
   available: "bg-success/20 border-success text-success",
@@ -115,6 +116,8 @@ export default function FloorPlan() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y({ open: showForm, onClose: () => setShowForm(false), containerRef: dialogRef });
 
   const fetchTables = () => {
     fetch("/api/admin/floor-plan")
@@ -274,10 +277,14 @@ export default function FloorPlan() {
       </div>
 
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label={editingId ? "Edit table" : "Add table"} onKeyDown={(e) => { if (e.key === "Escape") setShowForm(false); }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" ref={dialogRef} tabIndex={-1}>
+          <button type="button" className="absolute inset-0 cursor-default" aria-label="Close dialog" tabIndex={-1} onClick={() => setShowForm(false)} />
           <form
             onSubmit={handleSubmit}
-            className="bg-surface border border-border/50 w-full max-w-md max-h-[90vh] overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingId ? "Edit table" : "Add table"}
+            className="relative bg-surface border border-border/50 w-full max-w-md max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between p-5 border-b border-border/50">
               <h2 className="text-sm font-bold text-ivory uppercase tracking-[0.15em]">
@@ -296,10 +303,11 @@ export default function FloorPlan() {
             <div className="p-5 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
+                  <label htmlFor="floor-table-number" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
                     Table Number
                   </label>
                   <input
+                    id="floor-table-number"
                     type="number"
                     min={1}
                     value={form.number}
@@ -309,10 +317,11 @@ export default function FloorPlan() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
+                  <label htmlFor="floor-capacity" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
                     Capacity
                   </label>
                   <select
+                    id="floor-capacity"
                     value={form.capacity}
                     onChange={(e) => setForm({ ...form, capacity: e.target.value })}
                     className="w-full bg-bg border border-border-light text-ivory px-3 py-2.5 text-sm focus:border-gold focus:outline-none"
@@ -328,10 +337,11 @@ export default function FloorPlan() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
+                  <label htmlFor="floor-experience" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
                     Experience
                   </label>
                   <select
+                    id="floor-experience"
                     value={form.experience}
                     onChange={(e) => setForm({ ...form, experience: e.target.value as TableExperience })}
                     className="w-full bg-bg border border-border-light text-ivory px-3 py-2.5 text-sm focus:border-gold focus:outline-none"
@@ -344,10 +354,11 @@ export default function FloorPlan() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
+                  <label htmlFor="floor-status" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
                     Status
                   </label>
                   <select
+                    id="floor-status"
                     value={form.status}
                     onChange={(e) => setForm({ ...form, status: e.target.value as TableStatus })}
                     className="w-full bg-bg border border-border-light text-ivory px-3 py-2.5 text-sm focus:border-gold focus:outline-none"
@@ -362,10 +373,11 @@ export default function FloorPlan() {
               </div>
 
               <div>
-                <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
+                <label htmlFor="floor-location" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
                   Location / Section
                 </label>
                 <input
+                  id="floor-location"
                   type="text"
                   value={form.location}
                   onChange={(e) => setForm({ ...form, location: e.target.value })}
@@ -380,8 +392,9 @@ export default function FloorPlan() {
                 </label>
                 <div className="grid grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-[9px] uppercase text-ivory-dim mb-1">X (%)</label>
+                    <label htmlFor="floor-x" className="block text-[9px] uppercase text-ivory-dim mb-1">X (%)</label>
                     <input
+                      id="floor-x"
                       type="number"
                       min={0}
                       max={90}
@@ -391,8 +404,9 @@ export default function FloorPlan() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[9px] uppercase text-ivory-dim mb-1">Y (%)</label>
+                    <label htmlFor="floor-y" className="block text-[9px] uppercase text-ivory-dim mb-1">Y (%)</label>
                     <input
+                      id="floor-y"
                       type="number"
                       min={0}
                       max={90}
@@ -402,8 +416,9 @@ export default function FloorPlan() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[9px] uppercase text-ivory-dim mb-1">W (px)</label>
+                    <label htmlFor="floor-width" className="block text-[9px] uppercase text-ivory-dim mb-1">W (px)</label>
                     <input
+                      id="floor-width"
                       type="number"
                       min={40}
                       max={200}
@@ -413,8 +428,9 @@ export default function FloorPlan() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[9px] uppercase text-ivory-dim mb-1">H (px)</label>
+                    <label htmlFor="floor-height" className="block text-[9px] uppercase text-ivory-dim mb-1">H (px)</label>
                     <input
+                      id="floor-height"
                       type="number"
                       min={40}
                       max={200}

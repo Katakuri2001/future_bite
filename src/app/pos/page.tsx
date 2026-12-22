@@ -264,7 +264,7 @@ export default function POSWorkspace() {
         {/* Menu */}
         <div className="lg:col-span-2">
           {error && (
-            <div className="mb-4 p-3 bg-error/10 border border-error/30 text-error text-sm">
+            <div className="mb-4 p-3 bg-error/10 border border-error/30 text-error text-sm" role="alert">
               {error}
             </div>
           )}
@@ -376,8 +376,9 @@ export default function POSWorkspace() {
           <div className="space-y-4 mb-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelCls}>Table No.</label>
+                <label htmlFor="pos-table-number" className={labelCls}>Table No.</label>
                 <input
+                  id="pos-table-number"
                   type="number"
                   min={1}
                   value={tableNumber}
@@ -387,25 +388,28 @@ export default function POSWorkspace() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Customer</label>
+                <label htmlFor="pos-customer-name" className={labelCls}>Customer</label>
                 <input
+                  id="pos-customer-name"
                   type="text"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   className={inputCls}
                   placeholder="Guest"
+                  autoComplete="name"
                 />
               </div>
             </div>
 
             <div>
-              <label className={labelCls}>Payment Method</label>
-              <div className="grid grid-cols-3 gap-2">
+              <label className={labelCls} id="pos-payment-method-label">Payment Method</label>
+              <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby="pos-payment-method-label">
                 {(["cash", "card", "qr"] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setPaymentMethod(m)}
+                    aria-pressed={paymentMethod === m}
                     className={cn(
                       "py-2 text-[10px] uppercase tracking-wider border transition-colors",
                       paymentMethod === m
@@ -420,11 +424,12 @@ export default function POSWorkspace() {
             </div>
 
             <div>
-              <label className={labelCls}>Receipt Type</label>
-              <div className="grid grid-cols-2 gap-2">
+              <label className={labelCls} id="pos-receipt-type-label">Receipt Type</label>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="pos-receipt-type-label">
                 <button
                   type="button"
                   onClick={() => setReceiptType("e")}
+                  aria-pressed={receiptType === "e"}
                   className={cn(
                     "py-2 text-[10px] uppercase tracking-wider border transition-colors",
                     receiptType === "e"
@@ -437,6 +442,7 @@ export default function POSWorkspace() {
                 <button
                   type="button"
                   onClick={() => setReceiptType("physical")}
+                  aria-pressed={receiptType === "physical"}
                   className={cn(
                     "py-2 text-[10px] uppercase tracking-wider border transition-colors",
                     receiptType === "physical"

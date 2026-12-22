@@ -280,7 +280,9 @@ export default function ReservationFlow() {
               Select your preferred date.
             </p>
             <div className="max-w-xs mx-auto">
+              <label htmlFor="reservation-date" className="sr-only">Reservation date</label>
               <input
+                id="reservation-date"
                 type="date"
                 value={date}
                 min={today}
@@ -299,7 +301,7 @@ export default function ReservationFlow() {
             <p className="text-ivory-muted text-sm mb-8">
               Select your party size.
             </p>
-            <div className="flex justify-center gap-3 flex-wrap max-w-md mx-auto">
+            <div className="flex justify-center gap-3 flex-wrap max-w-md mx-auto" role="group" aria-label="Party size">
               {[1, 2, 3, 4, 5, 6, 7, 8, 10, 12].map((n) => (
                 <button
                   key={n}
@@ -331,7 +333,7 @@ export default function ReservationFlow() {
               })}
               .
             </p>
-            <div className="flex justify-center gap-3 flex-wrap max-w-lg mx-auto">
+            <div className="flex justify-center gap-3 flex-wrap max-w-lg mx-auto" role="group" aria-label="Reservation time">
               {reservationTimeSlots.map((slot) => {
                 const [h, m] = slot.split(":");
                 const hour = parseInt(h);
@@ -429,55 +431,62 @@ export default function ReservationFlow() {
             </p>
             <div className="max-w-md mx-auto space-y-5">
               {submitError && (
-                <div className="p-4 bg-error/10 border border-error/30 text-error text-sm">
+                <div className="p-4 bg-error/10 border border-error/30 text-error text-sm" role="alert">
                   {submitError}
                 </div>
               )}
 
               <div>
-                <label className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
+                <label htmlFor="reservation-name" className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
                   Full Name
                 </label>
                 <input
+                  id="reservation-name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full bg-surface border border-border-light text-ivory px-4 py-3 text-sm focus:border-gold focus:outline-none transition-colors"
                   placeholder="Your name"
+                  autoComplete="name"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
+                <label htmlFor="reservation-email" className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
                   Email
                 </label>
                 <input
+                  id="reservation-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full bg-surface border border-border-light text-ivory px-4 py-3 text-sm focus:border-gold focus:outline-none transition-colors"
                   placeholder="your@email.com"
+                  autoComplete="email"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
+                <label htmlFor="reservation-phone" className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
                   Phone
                 </label>
                 <input
+                  id="reservation-phone"
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className="w-full bg-surface border border-border-light text-ivory px-4 py-3 text-sm focus:border-gold focus:outline-none transition-colors"
                   placeholder="+95 9 XXX XXX XXX"
+                  autoComplete="tel"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
+                <label htmlFor="reservation-requests" className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">
                   Special Requests
                 </label>
                 <textarea
+                  id="reservation-requests"
                   value={specialRequests}
                   onChange={(e) => setSpecialRequests(e.target.value)}
                   className="w-full bg-surface border border-border-light text-ivory px-4 py-3 text-sm focus:border-gold focus:outline-none transition-colors resize-none"

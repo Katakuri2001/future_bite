@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
+import { useDialogA11y } from "@/lib/hooks/useDialogA11y";
 import { Package, Plus, X, Minus, History, Loader2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +54,8 @@ export default function KitchenIngredients() {
   const [showAdd, setShowAdd] = useState(false);
   const [addForm, setAddForm] = useState(emptyAddForm);
   const [adding, setAdding] = useState(false);
+  const addDialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y({ open: showAdd, onClose: () => setShowAdd(false), containerRef: addDialogRef });
 
   const fetchAll = () => {
     fetch("/api/kitchen/ingredients")
@@ -378,8 +381,9 @@ export default function KitchenIngredients() {
       )}
 
       {showAdd && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="Add ingredient" onKeyDown={(e) => { if (e.key === "Escape") setShowAdd(false); }}>
-          <form onSubmit={handleAdd} className="bg-surface border border-border/50 w-full max-w-md">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" ref={addDialogRef} tabIndex={-1}>
+          <button type="button" className="absolute inset-0 cursor-default" aria-label="Close dialog" tabIndex={-1} onClick={() => setShowAdd(false)} />
+          <form onSubmit={handleAdd} role="dialog" aria-modal="true" aria-label="Add ingredient" className="relative bg-surface border border-border/50 w-full max-w-md">
             <div className="flex items-center justify-between p-5 border-b border-border/50">
               <h2 className="text-sm font-bold text-ivory uppercase tracking-[0.15em]">
                 Add Ingredient
@@ -390,10 +394,11 @@ export default function KitchenIngredients() {
             </div>
             <div className="p-5 space-y-4">
               <div>
-                <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
+                <label htmlFor="kitchen-ingredient-name" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">
                   Ingredient Name
                 </label>
                 <input
+                  id="kitchen-ingredient-name"
                   type="text"
                   value={addForm.name}
                   onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
@@ -404,8 +409,9 @@ export default function KitchenIngredients() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Unit</label>
+                  <label htmlFor="kitchen-ingredient-unit" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Unit</label>
                   <select
+                    id="kitchen-ingredient-unit"
                     value={addForm.unit}
                     onChange={(e) => setAddForm({ ...addForm, unit: e.target.value })}
                     className="w-full bg-bg border border-border-light text-ivory px-3 py-2.5 text-sm focus:border-gold focus:outline-none"
@@ -416,8 +422,9 @@ export default function KitchenIngredients() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Opening Stock</label>
+                  <label htmlFor="kitchen-ingredient-stock" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Opening Stock</label>
                   <input
+                    id="kitchen-ingredient-stock"
                     type="number"
                     step="any"
                     min={0}
@@ -429,8 +436,9 @@ export default function KitchenIngredients() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Min. Stock</label>
+                  <label htmlFor="kitchen-ingredient-min" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Min. Stock</label>
                   <input
+                    id="kitchen-ingredient-min"
                     type="number"
                     step="any"
                     min={0}
@@ -440,8 +448,9 @@ export default function KitchenIngredients() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Cost / Unit</label>
+                  <label htmlFor="kitchen-ingredient-cost" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Cost / Unit</label>
                   <input
+                    id="kitchen-ingredient-cost"
                     type="number"
                     step="any"
                     min={0}
@@ -452,8 +461,9 @@ export default function KitchenIngredients() {
                 </div>
               </div>
               <div>
-                <label className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Supplier</label>
+                <label htmlFor="kitchen-ingredient-supplier" className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Supplier</label>
                 <input
+                  id="kitchen-ingredient-supplier"
                   type="text"
                   value={addForm.supplier}
                   onChange={(e) => setAddForm({ ...addForm, supplier: e.target.value })}

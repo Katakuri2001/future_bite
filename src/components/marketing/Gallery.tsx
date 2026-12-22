@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useDialogA11y } from "@/lib/hooks/useDialogA11y";
 import { motion, AnimatePresence } from "framer-motion";
 import { galleryImages } from "@/lib/data";
 import { OptimizedImage } from "@/components/motion/OptimizedImage";
@@ -8,6 +9,8 @@ import { X } from "lucide-react";
 
 export default function Gallery() {
   const [selected, setSelected] = useState<string | null>(null);
+  const lightboxRef = useRef<HTMLDivElement>(null);
+  useDialogA11y({ open: !!selected, onClose: () => setSelected(null), containerRef: lightboxRef });
 
   return (
     <section className="section-padding bg-bg">
@@ -59,6 +62,7 @@ export default function Gallery() {
       <AnimatePresence>
         {selected && (
           <motion.div
+            ref={lightboxRef}
             className="fixed inset-0 z-[100] bg-bg/95 backdrop-blur-sm flex items-center justify-center p-6"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -68,20 +72,23 @@ export default function Gallery() {
             role="dialog"
             aria-modal="true"
             aria-label="Image lightbox"
+            tabIndex={-1}
           >
             <button
               className="absolute top-6 right-6 text-ivory hover:text-gold transition-colors z-10"
               onClick={() => setSelected(null)}
               aria-label="Close lightbox"
             >
-              <X size={24} />
+              <X size={24} aria-hidden="true" />
             </button>
-            <OptimizedImage
-              src={selected}
-              alt="Gallery image"
-              className="max-w-full max-h-[85vh] object-contain"
-              priority
-            />
+            <div onClick={(e) => e.stopPropagation()}>
+              <OptimizedImage
+                src={selected}
+                alt="Gallery image"
+                className="max-w-full max-h-[85vh] object-contain"
+                priority
+              />
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

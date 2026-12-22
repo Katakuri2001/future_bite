@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { X, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useDialogA11y } from "@/lib/hooks/useDialogA11y";
 
 export interface DishFormValue {
   id?: string;
@@ -93,6 +94,8 @@ export default function DishFormModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y({ open: true, onClose, containerRef: dialogRef });
   const [form, setForm] = useState<DishFormValue>(() => buildForm(initial));
   const [ingredientsText, setIngredientsText] = useState(() =>
     tagsToText(initial?.ingredients || [])
@@ -155,10 +158,14 @@ export default function DishFormModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label={form.id ? "Edit dish" : "Add dish"} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" ref={dialogRef} tabIndex={-1}>
+      <button type="button" className="absolute inset-0 cursor-default" aria-label="Close dialog" onClick={onClose} tabIndex={-1} />
       <form
         onSubmit={handleSubmit}
-        className="bg-surface border border-border/50 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        aria-label={form.id ? "Edit dish" : "Add dish"}
+        className="relative bg-surface border border-border/50 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between p-5 border-b border-border/50 sticky top-0 bg-surface z-10">
           <h2 className="text-sm font-bold text-ivory uppercase tracking-[0.15em]">
@@ -176,15 +183,16 @@ export default function DishFormModal({
 
         <div className="p-5 space-y-5">
           {error && (
-            <div className="p-3 bg-error/10 border border-error/30 text-error text-sm">
+            <div className="p-3 bg-error/10 border border-error/30 text-error text-sm" role="alert">
               {error}
             </div>
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className={labelCls}>Dish Name *</label>
+              <label htmlFor="dish-name" className={labelCls}>Dish Name *</label>
               <input
+                id="dish-name"
                 type="text"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -194,8 +202,9 @@ export default function DishFormModal({
               />
             </div>
             <div>
-              <label className={labelCls}>Category *</label>
+              <label htmlFor="dish-category" className={labelCls}>Category *</label>
               <select
+                id="dish-category"
                 value={form.categoryId}
                 onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
                 className={inputCls}
@@ -212,8 +221,9 @@ export default function DishFormModal({
           </div>
 
           <div>
-            <label className={labelCls}>Description</label>
+            <label htmlFor="dish-description" className={labelCls}>Description</label>
             <textarea
+              id="dish-description"
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               className={cn(inputCls, "min-h-20 resize-y")}
@@ -223,8 +233,9 @@ export default function DishFormModal({
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div>
-              <label className={labelCls}>Price *</label>
+              <label htmlFor="dish-price" className={labelCls}>Price *</label>
               <input
+                id="dish-price"
                 type="number"
                 min={0}
                 step="any"
@@ -236,8 +247,9 @@ export default function DishFormModal({
               />
             </div>
             <div>
-              <label className={labelCls}>Prep Time (min)</label>
+              <label htmlFor="dish-prep-time" className={labelCls}>Prep Time (min)</label>
               <input
+                id="dish-prep-time"
                 type="number"
                 min={0}
                 value={form.preparationTime}
@@ -246,8 +258,9 @@ export default function DishFormModal({
               />
             </div>
             <div>
-              <label className={labelCls}>Cost Price</label>
+              <label htmlFor="dish-cost-price" className={labelCls}>Cost Price</label>
               <input
+                id="dish-cost-price"
                 type="number"
                 min={0}
                 step="any"
@@ -257,8 +270,9 @@ export default function DishFormModal({
               />
             </div>
             <div>
-              <label className={labelCls}>Points Value</label>
+              <label htmlFor="dish-points" className={labelCls}>Points Value</label>
               <input
+                id="dish-points"
                 type="number"
                 min={0}
                 value={form.pointsValue}
@@ -269,8 +283,9 @@ export default function DishFormModal({
           </div>
 
           <div>
-            <label className={labelCls}>Image URL</label>
+            <label htmlFor="dish-image-url" className={labelCls}>Image URL</label>
             <input
+              id="dish-image-url"
               type="text"
               value={form.imageUrl}
               onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
@@ -281,8 +296,9 @@ export default function DishFormModal({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className={labelCls}>Ingredients (comma-separated)</label>
+              <label htmlFor="dish-ingredients" className={labelCls}>Ingredients (comma-separated)</label>
               <input
+                id="dish-ingredients"
                 type="text"
                 value={ingredientsText}
                 onChange={(e) => setIngredientsText(e.target.value)}
@@ -291,8 +307,9 @@ export default function DishFormModal({
               />
             </div>
             <div>
-              <label className={labelCls}>Allergens</label>
+              <label htmlFor="dish-allergens" className={labelCls}>Allergens</label>
               <input
+                id="dish-allergens"
                 type="text"
                 value={allergensText}
                 onChange={(e) => setAllergensText(e.target.value)}
@@ -301,8 +318,9 @@ export default function DishFormModal({
               />
             </div>
             <div>
-              <label className={labelCls}>Dietary</label>
+              <label htmlFor="dish-dietary" className={labelCls}>Dietary</label>
               <input
+                id="dish-dietary"
                 type="text"
                 value={dietaryText}
                 onChange={(e) => setDietaryText(e.target.value)}
@@ -332,8 +350,9 @@ export default function DishFormModal({
               <span className="text-xs text-ivory-dim">Featured</span>
             </label>
             <div>
-              <label className={labelCls}>Display Order</label>
+              <label htmlFor="dish-display-order" className={labelCls}>Display Order</label>
               <input
+                id="dish-display-order"
                 type="number"
                 min={0}
                 value={form.displayOrder}

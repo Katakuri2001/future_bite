@@ -94,56 +94,64 @@ export default function RegisterPage() {
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {error && (
-              <div className="p-3 bg-error/10 border border-error/30 text-error text-sm">
+              <div className="p-3 bg-error/10 border border-error/30 text-error text-sm" role="alert">
                 {error}
               </div>
             )}
 
             <div>
-              <label className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">Full Name</label>
+              <label htmlFor="auth-register-name" className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">Full Name</label>
               <div className="relative">
-                <User size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-ivory-dim" />
+                <User size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-ivory-dim" aria-hidden="true" />
                 <input
+                  id="auth-register-name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full bg-bg border border-border-light text-ivory pl-11 pr-4 py-4 text-sm focus:border-gold focus:outline-none transition-colors"
                   placeholder="John Doe"
+                  autoComplete="name"
                   required
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">Email Address</label>
+              <label htmlFor="auth-register-email" className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">Email Address</label>
               <div className="relative">
-                <Mail size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-ivory-dim" />
+                <Mail size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-ivory-dim" aria-hidden="true" />
                 <input
+                  id="auth-register-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full bg-bg border border-border-light text-ivory pl-11 pr-4 py-4 text-sm focus:border-gold focus:outline-none transition-colors"
                   placeholder="you@futurebite.com"
+                  autoComplete="email"
                   required
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">Password</label>
+              <label htmlFor="auth-register-password" className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">Password</label>
               <div className="relative">
-                <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-ivory-dim" />
+                <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-ivory-dim" aria-hidden="true" />
                 <input
+                  id="auth-register-password"
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full bg-bg border border-border-light text-ivory pl-11 pr-12 py-4 text-sm focus:border-gold focus:outline-none transition-colors"
                   placeholder="••••••••"
+                  autoComplete="new-password"
                   required
                   minLength={6}
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-ivory-dim hover:text-ivory transition-colors"
                 >
@@ -153,15 +161,17 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">Confirm Password</label>
+              <label htmlFor="auth-register-confirm-password" className="block text-xs tracking-[0.1em] uppercase text-ivory-dim mb-2">Confirm Password</label>
               <div className="relative">
-                <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-ivory-dim" />
+                <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-ivory-dim" aria-hidden="true" />
                 <input
+                  id="auth-register-confirm-password"
                   type={showPassword ? "text" : "password"}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   className="w-full bg-bg border border-border-light text-ivory pl-11 pr-4 py-4 text-sm focus:border-gold focus:outline-none transition-colors"
                   placeholder="••••••••"
+                  autoComplete="new-password"
                   required
                 />
               </div>
