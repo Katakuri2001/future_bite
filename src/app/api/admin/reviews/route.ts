@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { getDB } from "@/lib/db";
+import { assertSameOrigin } from "@/lib/csrf";
 
 export async function GET(request: NextRequest) {
   const auth = await requireAdmin(request);
@@ -37,6 +38,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;
 

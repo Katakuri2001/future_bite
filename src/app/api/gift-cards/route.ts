@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePOS } from "@/lib/auth";
 import { createGiftCard, redeemGiftCard, listGiftCards, validateGiftCard } from "@/lib/db";
+import { assertSameOrigin } from "@/lib/csrf";
 
 const createSchema = z.object({
   amount: z.number().int().positive().max(100000),
@@ -16,6 +17,8 @@ const createSchema = z.object({
  * redeemed against any future bill until its balance reaches zero.
  */
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requirePOS(request);
   if (auth instanceof NextResponse) return auth;
 
@@ -66,6 +69,8 @@ export async function POST(request: NextRequest) {
  * Redeem a gift card against a receipt (partial redemptions allowed).
  */
 export async function PATCH(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requirePOS(request);
   if (auth instanceof NextResponse) return auth;
 

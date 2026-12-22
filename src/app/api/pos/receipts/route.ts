@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePOS } from "@/lib/auth";
 import { issueTableBill, getDB, payReceipt, voidReceipt } from "@/lib/db";
+import { assertSameOrigin } from "@/lib/csrf";
 
 /**
  * Issue a bill for a table that has already eaten.
@@ -21,6 +22,8 @@ const issueSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requirePOS(request);
   if (auth instanceof NextResponse) return auth;
 
@@ -183,6 +186,8 @@ export async function GET(request: NextRequest) {
  * Settle or withdraw a bill the cashier issued.
  */
 export async function PATCH(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requirePOS(request);
   if (auth instanceof NextResponse) return auth;
 

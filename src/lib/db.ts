@@ -3,6 +3,11 @@ import { canIssueBill } from "./receipt-lifecycle";
 import { newPublicId, isLegacyPublicId } from "./public-id";
 import { computeTotals } from "./pricing";
 import { canCancelOrder } from "./order-cancel";
+import {
+  SESSION_MAX_AGE_SECONDS,
+  isSessionExpired,
+  sessionTtlSeconds,
+} from "./auth-security";
 
 export type UserRole =
   | "admin"
@@ -128,6 +133,7 @@ export interface SessionRecord {
   role: string;
   email: string;
   name: string;
+  expiresAt: string;
 }
 
 export function getDB(): D1Database {
@@ -244,18 +250,23 @@ export async function verifyPassword(password: string, stored: string): Promise<
 // ---- Sessions (KV primary, D1 durable) ----
 export async function createSession(user: DbUser): Promise<string> {
   const token = generateToken();
+  const expiresAt = new Date(
+    Date.now() + SESSION_MAX_AGE_SECONDS * 1000
+  ).toISOString();
   const record: SessionRecord = {
     userId: user.id,
     role: user.role,
     email: user.email,
     name: user.name,
+    expiresAt,
   };
   await getKV().put(`session:${token}`, JSON.stringify(record), {
-    expirationTtl: 60 * 60 * 24 * 7,
+    expirationTtl: SESSION_MAX_AGE_SECONDS,
   });
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
   await getDB()
-    .prepare("INSERT OR IGNORE INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)")
+    .prepare(
+      "INSERT OR IGNORE INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)"
+    )
     .bind(token, user.id, expiresAt)
     .run();
   return token;
@@ -263,28 +274,48 @@ export async function createSession(user: DbUser): Promise<string> {
 
 export async function getSession(token: string): Promise<SessionRecord | null> {
   if (!token) return null;
-  const cached = await getKV().get(`session:${token}`);
+  const kv = getKV();
+  const cached = await kv.get(`session:${token}`);
   if (cached) {
     try {
-      return JSON.parse(cached) as SessionRecord;
+      const record = JSON.parse(cached) as SessionRecord;
+      // Enforce stored expiry (not only KV TTL). Legacy records without
+      // expiresAt fall through to the D1 check so we can rehydrate safely.
+      if (record.expiresAt && !isSessionExpired(record.expiresAt)) {
+        return record;
+      }
+      if (record.expiresAt && isSessionExpired(record.expiresAt)) {
+        await kv.delete(`session:${token}`);
+        return null;
+      }
+      // missing expiresAt: fall through to D1
     } catch {
-      return null;
+      // malformed cache entry — fall through to D1
     }
   }
+
   const row = await getDB()
-    .prepare("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?")
+    .prepare(
+      "SELECT u.*, s.expires_at as session_expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?"
+    )
     .bind(token, new Date().toISOString())
-    .first<DbUser>();
+    .first<DbUser & { session_expires_at: string }>();
   if (row) {
+    const expiresAt = row.session_expires_at;
+    if (isSessionExpired(expiresAt)) return null;
     const record: SessionRecord = {
       userId: row.id,
       role: row.role,
       email: row.email,
       name: row.name,
+      expiresAt,
     };
-    await getKV().put(`session:${token}`, JSON.stringify(record), {
-      expirationTtl: 60 * 60 * 24 * 7,
-    });
+    const ttl = sessionTtlSeconds(expiresAt);
+    if (ttl > 0) {
+      await kv.put(`session:${token}`, JSON.stringify(record), {
+        expirationTtl: ttl,
+      });
+    }
     return record;
   }
   return null;
@@ -293,6 +324,34 @@ export async function getSession(token: string): Promise<SessionRecord | null> {
 export async function deleteSession(token: string): Promise<void> {
   await getKV().delete(`session:${token}`);
   await getDB().prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
+}
+
+/** Invalidate all sessions for a user (logout-all-devices). */
+export async function deleteSessionsForUser(userId: string): Promise<number> {
+  const db = getDB();
+  const { results } = await db
+    .prepare("SELECT token FROM sessions WHERE user_id = ?")
+    .bind(userId)
+    .all<{ token: string }>();
+  const tokens = (results || []).map((r) => r.token);
+  const kv = getKV();
+  await Promise.all(tokens.map((t) => kv.delete(`session:${t}`)));
+  await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId).run();
+  return tokens.length;
+}
+
+/**
+ * Delete expired sessions from D1. KV entries self-expire via TTL, but D1
+ * needs explicit cleanup. Safe to call from an admin/scheduled route.
+ */
+export async function cleanupExpiredSessions(
+  now = new Date().toISOString()
+): Promise<number> {
+  const res = await getDB()
+    .prepare("DELETE FROM sessions WHERE expires_at <= ?")
+    .bind(now)
+    .run();
+  return (res.meta?.changes as number | undefined) ?? 0;
 }
 
 // ---- Users ----
@@ -1619,7 +1678,7 @@ export async function awardLoyaltyPoints(
 async function issueEarnedCoupons(
   userId: string,
   orderId: string | null,
-  orderNumber?: string
+  _orderNumber?: string
 ): Promise<void> {
   const db = getDB();
   const user = await db

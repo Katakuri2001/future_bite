@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listOrders, createOrder, updateDeliveryStatus } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { assertSameOrigin } from "@/lib/csrf";
 
 function elapsed(createdAt: string | undefined): string {
   if (!createdAt) return "";
@@ -38,6 +39,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;
   let body: unknown;
@@ -67,6 +70,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;
   let body: any;

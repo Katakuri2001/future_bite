@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/db";
 import { generateToken, getKV } from "@/lib/db";
 import { getToken } from "@/lib/auth";
+import { enforceRequestRateLimit } from "@/lib/request-throttle";
 
 /**
  * Issue a short-lived ticket for the realtime WebSocket.
@@ -12,6 +13,14 @@ import { getToken } from "@/lib/auth";
  * purpose ticket stored in KV with a short TTL instead.
  */
 export async function GET(request: NextRequest) {
+  const limited = await enforceRequestRateLimit(request, {
+    scope: "ws-ticket",
+    limit: 60,
+    windowSeconds: 300,
+    message: "Too many realtime connection attempts. Please wait and try again.",
+  });
+  if (limited) return limited;
+
   const token = getToken(request);
   if (!token) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });

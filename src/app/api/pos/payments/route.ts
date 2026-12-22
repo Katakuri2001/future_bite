@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePOS } from "@/lib/auth";
 import { recordPayment, listPayments } from "@/lib/db";
+import { assertSameOrigin } from "@/lib/csrf";
 
 const paySchema = z.object({
   receiptId: z.string().min(1),
@@ -20,6 +21,8 @@ const paySchema = z.object({
  * GET lists the payments already recorded against a bill.
  */
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requirePOS(request);
   if (auth instanceof NextResponse) return auth;
 

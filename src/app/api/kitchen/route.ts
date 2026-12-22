@@ -7,6 +7,7 @@ import {
   updateOrderStatus,
 } from "@/lib/db";
 import { requireKitchen } from "@/lib/auth";
+import { assertSameOrigin } from "@/lib/csrf";
 
 export async function GET(request: NextRequest) {
   const auth = await requireKitchen(request);
@@ -24,6 +25,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireKitchen(request);
   if (auth instanceof NextResponse) return auth;
   try {
@@ -58,6 +61,8 @@ export async function POST(request: NextRequest) {
  * and cannot be performed here.
  */
 export async function PATCH(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireKitchen(request);
   if (auth instanceof NextResponse) return auth;
 

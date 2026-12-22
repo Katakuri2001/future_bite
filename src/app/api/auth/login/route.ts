@@ -3,6 +3,7 @@ import {
   findUserByEmail,
   verifyPassword,
   createSession,
+  deleteSessionsForUser,
   sanitizeUser,
 } from "@/lib/db";
 import {
@@ -54,6 +55,10 @@ export async function POST(request: NextRequest) {
       { status: 401 }
     );
   }
+
+  // Single active session: invalidate prior sessions on login so a stolen or
+  // forgotten session cannot linger alongside the fresh one.
+  await deleteSessionsForUser(user.id);
 
   const token = await createSession(user);
 

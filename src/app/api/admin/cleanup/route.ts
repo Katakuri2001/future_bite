@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { getDB } from "@/lib/db";
+import { assertSameOrigin } from "@/lib/csrf";
 
 /**
  * Clean up abandoned orders.
@@ -14,6 +15,8 @@ import { getDB } from "@/lib/db";
  *   hours — age threshold in hours (default 24, min 1, max 720)
  */
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;
 

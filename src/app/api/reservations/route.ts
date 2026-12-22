@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { listTables, reservationsOn, createReservation } from "@/lib/db";
+import { assertSameOrigin } from "@/lib/csrf";
+import { enforceRequestRateLimit } from "@/lib/request-throttle";
 
 const reservationSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
@@ -85,6 +87,15 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
+  const limited = await enforceRequestRateLimit(request, {
+    scope: "reservations",
+    limit: 10,
+    windowSeconds: 600,
+    message: "Too many reservation attempts. Please wait a few minutes and try again.",
+  });
+  if (limited) return limited;
   let body: unknown;
   try {
     body = await request.json();

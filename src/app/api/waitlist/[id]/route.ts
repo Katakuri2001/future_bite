@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
 import { seatWaitlistedGuest, cancelWaitlistEntry } from "@/lib/db";
+import { assertSameOrigin } from "@/lib/csrf";
 
 const schema = z.object({
   action: z.enum(["seat", "cancel"]),
@@ -12,6 +13,8 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireStaff(request);
   if (auth instanceof NextResponse) return auth;
 

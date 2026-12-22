@@ -11,6 +11,7 @@ import {
 } from "@/lib/db";
 import { requirePOS } from "@/lib/auth";
 import { priceCartLine, AddonError } from "@/lib/pricing";
+import { assertSameOrigin } from "@/lib/csrf";
 
 const itemSchema = z.object({
   menuItemId: z.string().min(1),
@@ -59,6 +60,8 @@ const checkoutSchema = z
   });
 
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requirePOS(request);
   if (auth instanceof NextResponse) return auth;
 

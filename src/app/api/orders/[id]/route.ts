@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
 import { cancelOrder } from "@/lib/db";
+import { assertSameOrigin } from "@/lib/csrf";
 
 /**
  * Cancel an unpaid order.
@@ -11,6 +12,8 @@ import { cancelOrder } from "@/lib/db";
  */
 
 export async function PATCH(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireStaff(request);
   if (auth instanceof NextResponse) return auth;
 

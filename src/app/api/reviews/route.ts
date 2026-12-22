@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { getDB } from "@/lib/db";
+import { assertSameOrigin } from "@/lib/csrf";
+import { enforceRequestRateLimit } from "@/lib/request-throttle";
 
 const submitSchema = z.object({
   rating: z.number().int().min(1).max(5),
@@ -18,6 +20,15 @@ const submitSchema = z.object({
  * puppet.
  */
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
+  const limited = await enforceRequestRateLimit(request, {
+    scope: "reviews",
+    limit: 5,
+    windowSeconds: 900,
+    message: "Too many review submissions. Please wait a few minutes and try again.",
+  });
+  if (limited) return limited;
   const auth = await requireSession(request);
   if (auth instanceof NextResponse) return auth;
 

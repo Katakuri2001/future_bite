@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAllDishes, createDish, updateDish, deleteDish } from "@/lib/db";
 import { requireMenuAccess, requireAdmin } from "@/lib/auth";
+import { assertSameOrigin } from "@/lib/csrf";
 
 function slugify(text: string): string {
   return text
@@ -25,6 +26,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireMenuAccess(request);
   if (auth instanceof NextResponse) return auth;
   try {
@@ -47,6 +50,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireMenuAccess(request);
   if (auth instanceof NextResponse) return auth;
   try {
@@ -72,6 +77,8 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   // Deletion stays admin/manager-only — kitchen can create and edit, not destroy.
   const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { joinWaitlist, listWaitlist } from "@/lib/db";
 import { requireStaff } from "@/lib/auth";
+import { assertSameOrigin } from "@/lib/csrf";
+import { enforceRequestRateLimit } from "@/lib/request-throttle";
 
 const joinSchema = z.object({
   name: z.string().min(1).max(100),
@@ -18,6 +20,15 @@ const joinSchema = z.object({
  * leave a name and party size and are seated when something opens up.
  */
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
+  const limited = await enforceRequestRateLimit(request, {
+    scope: "waitlist",
+    limit: 10,
+    windowSeconds: 600,
+    message: "Too many waitlist requests. Please wait a few minutes and try again.",
+  });
+  if (limited) return limited;
   let body: unknown;
   try {
     body = await request.json();

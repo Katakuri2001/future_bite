@@ -80,4 +80,11 @@ describe("checkRateLimit", () => {
     const r = checkRateLimit("1.2.3.4", rec, WINDOW);
     expect(r.remaining).toBe(0);
   });
+
+  it("respects a custom limit", () => {
+    let rec: RateRecord | null = null;
+    for (let i = 0; i < 2; i++) rec = checkRateLimit("k", rec, WINDOW, 2).record;
+    const blocked = checkRateLimit("k", rec, WINDOW, 2);
+    expect(blocked.allowed).toBe(false);
+  });
 });

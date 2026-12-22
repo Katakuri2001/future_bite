@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { refundOrder } from "@/lib/db";
+import { assertSameOrigin } from "@/lib/csrf";
 
 /**
  * Refund a settled (paid) order.
@@ -17,6 +18,8 @@ const schema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;
 

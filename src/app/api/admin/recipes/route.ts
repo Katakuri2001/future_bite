@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { getRecipe, setRecipe } from "@/lib/db";
+import { assertSameOrigin } from "@/lib/csrf";
 
 const recipeSchema = z.object({
   supplies: z.array(
@@ -44,6 +45,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;
 

@@ -13,6 +13,27 @@
 /** How long a session cookie and its server-side record stay valid. */
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24; // 24 hours
 
+/** True when a stored session expiry timestamp is missing or in the past. */
+export function isSessionExpired(
+  expiresAt: string | null | undefined,
+  now = Date.now()
+): boolean {
+  if (!expiresAt) return true;
+  const ms = Date.parse(expiresAt);
+  if (Number.isNaN(ms)) return true;
+  return ms <= now;
+}
+
+/** Seconds remaining until expiry (clamped to 0). */
+export function sessionTtlSeconds(
+  expiresAt: string,
+  now = Date.now()
+): number {
+  const ms = Date.parse(expiresAt);
+  if (Number.isNaN(ms)) return 0;
+  return Math.max(0, Math.floor((ms - now) / 1000));
+}
+
 export function sessionCookieOptions(maxAgeSeconds: number) {
   return {
     httpOnly: true,

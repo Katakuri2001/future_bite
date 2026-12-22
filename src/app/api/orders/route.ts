@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createOrder, listOrders, getDishesByIds } from "@/lib/db";
 import { requireSession, requireStaff } from "@/lib/auth";
+import { assertSameOrigin } from "@/lib/csrf";
 
 /**
  * Customer order submission.
@@ -29,6 +30,8 @@ const orderSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireSession(request);
   if (auth instanceof NextResponse) return auth;
 

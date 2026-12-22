@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireWaiter } from "@/lib/auth";
 import { getWaiterQueue, serveDish } from "@/lib/waiter";
+import { assertSameOrigin } from "@/lib/csrf";
 
 /** GET — dishes ready to run, plus the recently served log. */
 export async function GET(request: NextRequest) {
@@ -27,6 +28,8 @@ export async function GET(request: NextRequest) {
  * the `served` state, which is enforced in the status flow rather than here.
  */
 export async function PATCH(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireWaiter(request);
   if (auth instanceof NextResponse) return auth;
 

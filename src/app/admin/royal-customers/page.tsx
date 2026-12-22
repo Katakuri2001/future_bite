@@ -25,9 +25,9 @@ export default function RoyalCustomersPage() {
 
   const kyat = (n: number) => `${Number(n || 0).toLocaleString()} K`;
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- initial load; fetchCustomers is stable enough here
   useEffect(() => {
-    void fetchCustomers(); // eslint-disable-line react-hooks/set-state-in-effect -- initial load
+    void fetchCustomers(); // eslint-disable-line react-hooks/set-state-in-effect -- intentional mount-only load
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional mount-only load; filters are applied via button
   }, []);
 
   return (

@@ -6,6 +6,7 @@ import {
   createSupply,
 } from "@/lib/db";
 import { requireKitchen } from "@/lib/auth";
+import { assertSameOrigin } from "@/lib/csrf";
 
 export async function GET(request: NextRequest) {
   const auth = await requireKitchen(request);
@@ -32,6 +33,8 @@ export async function GET(request: NextRequest) {
  *  2. Register usage/restock — `{ id, type, quantity, notes?, createdBy? }` (existing behaviour).
  */
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireKitchen(request);
   if (auth instanceof NextResponse) return auth;
   try {

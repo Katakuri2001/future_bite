@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireWaiter } from "@/lib/auth";
 import { takeTableOrder } from "@/lib/waiter";
+import { assertSameOrigin } from "@/lib/csrf";
 
 /**
  * Take a table order, or add dishes to the table's open bill.
@@ -24,6 +25,8 @@ const orderSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
   const auth = await requireWaiter(request);
   if (auth instanceof NextResponse) return auth;
 

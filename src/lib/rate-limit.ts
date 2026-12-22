@@ -39,7 +39,8 @@ export interface RateDecision {
 export function checkRateLimit(
   _key: string,
   record: RateRecord | null,
-  windowSeconds: number
+  windowSeconds: number,
+  limit: number = AUTH_RATE_LIMIT
 ): RateDecision {
   const now = Date.now();
   const fresh = !record || record.resetAt <= now;
@@ -47,18 +48,18 @@ export function checkRateLimit(
   if (fresh) {
     return {
       allowed: true,
-      remaining: AUTH_RATE_LIMIT - 1,
+      remaining: limit - 1,
       retryAfterSeconds: 0,
       record: { count: 1, resetAt: now + windowSeconds * 1000 },
     };
   }
 
   const next = record.count + 1;
-  const allowed = next <= AUTH_RATE_LIMIT;
+  const allowed = next <= limit;
 
   return {
     allowed,
-    remaining: Math.max(0, AUTH_RATE_LIMIT - next),
+    remaining: Math.max(0, limit - next),
     retryAfterSeconds: allowed
       ? 0
       : Math.max(1, Math.ceil((record.resetAt - now) / 1000)),
