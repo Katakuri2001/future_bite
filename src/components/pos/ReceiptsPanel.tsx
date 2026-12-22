@@ -59,6 +59,8 @@ export default function ReceiptsPanel() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  const [giftCodeByBill, setGiftCodeByBill] = useState<Record<string, string>>({});
+  const [giftBusyId, setGiftBusyId] = useState<string | null>(null);
 
   const load = useCallback(async (which: "unpaid" | "today") => {
     try {
@@ -138,6 +140,43 @@ useEffect(() => {
       setError("Connection error.");
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function applyGiftCard(bill: BillItem) {
+    const code = (giftCodeByBill[bill.id] || "").trim();
+    if (!code) {
+      setError("Enter a gift card code first");
+      return;
+    }
+    setGiftBusyId(bill.id);
+    setError(null);
+    try {
+      const res = await fetch("/api/gift-cards", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ receiptId: bill.id, code }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setError(data.error || "Could not apply gift card");
+        return;
+      }
+      const applied = data.data?.appliedAmount ?? 0;
+      const fullyPaid = data.data?.fullyPaid;
+      const earned = data.data?.pointsEarned ?? 0;
+      setFlash(
+        fullyPaid
+          ? `${bill.receiptNo} paid with gift card (${applied.toLocaleString()} ks)${earned > 0 ? ` — +${earned} pts` : ""}`
+          : `${bill.receiptNo} — ${applied.toLocaleString()} ks applied from gift card`
+      );
+      setTimeout(() => setFlash(null), 4000);
+      setGiftCodeByBill((m) => ({ ...m, [bill.id]: "" }));
+      await load(scope);
+    } catch {
+      setError("Connection error — gift card was not applied.");
+    } finally {
+      setGiftBusyId(null);
     }
   }
 
@@ -257,50 +296,73 @@ useEffect(() => {
                     </div>
 
                     {!isVoid && (
-                      <div className="flex gap-1.5 mt-2">
-                        {!isPaid && (
-                          <>
-                            {(["cash", "card", "qr"] as const).map((m) => (
+                      <div className="space-y-1.5 mt-2">
+                        <div className="flex gap-1.5">
+                          {!isPaid && (
+                            <>
+                              {(["cash", "card", "qr"] as const).map((m) => (
+                                <button
+                                  key={m}
+                                  onClick={() => settle(b, m)}
+                                  disabled={busyId === b.id || giftBusyId === b.id}
+                                  className="flex-1 py-1.5 text-[10px] uppercase tracking-wider border border-border-light text-ivory-dim hover:border-gold hover:text-gold transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-1"
+                                >
+                                  {busyId === b.id ? (
+                                    <Loader2 size={10} className="animate-spin" />
+                                  ) : (
+                                    <CreditCard size={10} />
+                                  )}
+                                  {m}
+                                </button>
+                              ))}
                               <button
-                                key={m}
-                                onClick={() => settle(b, m)}
-                                disabled={busyId === b.id}
-                                className="flex-1 py-1.5 text-[10px] uppercase tracking-wider border border-border-light text-ivory-dim hover:border-gold hover:text-gold transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-1"
+                                onClick={() => voidBill(b)}
+                                disabled={busyId === b.id || giftBusyId === b.id}
+                                title="Void this bill and reopen the table"
+                                aria-label={`Void ${b.receiptNo}`}
+                                className="px-2 py-1.5 border border-border-light text-ivory-dim hover:border-error hover:text-error transition-colors disabled:opacity-50"
                               >
-                                {busyId === b.id ? (
-                                  <Loader2 size={10} className="animate-spin" />
-                                ) : (
-                                  <CreditCard size={10} />
-                                )}
-                                {m}
+                                <Ban size={11} />
                               </button>
-                            ))}
+                            </>
+                          )}
+
+                          <a
+                            href={`/receipts/${b.id}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Open the receipt"
+                            className="px-2 py-1.5 border border-border-light text-ivory-dim hover:border-gold hover:text-gold transition-colors inline-flex items-center"
+                          >
+                            <Printer size={11} />
+                          </a>
+
+                          {isPaid && b.pointsEarned > 0 && (
+                            <span className="flex-1 text-[10px] text-success inline-flex items-center justify-end gap-1">
+                              <RotateCcw size={10} />+{b.pointsEarned} pts
+                            </span>
+                          )}
+                        </div>
+
+                        {!isPaid && (
+                          <div className="flex gap-1.5">
+                            <input
+                              value={giftCodeByBill[b.id] || ""}
+                              onChange={(e) =>
+                                setGiftCodeByBill((m) => ({ ...m, [b.id]: e.target.value.toUpperCase() }))
+                              }
+                              placeholder="Gift card code"
+                              className="flex-1 min-w-0 bg-bg border border-border-light text-ivory px-2 py-1.5 text-[10px] focus:border-gold focus:outline-none placeholder:text-ivory-dim/40"
+                            />
                             <button
-                              onClick={() => voidBill(b)}
-                              disabled={busyId === b.id}
-                              title="Void this bill and reopen the table"
-                              aria-label={`Void ${b.receiptNo}`}
-                              className="px-2 py-1.5 border border-border-light text-ivory-dim hover:border-error hover:text-error transition-colors disabled:opacity-50"
+                              onClick={() => applyGiftCard(b)}
+                              disabled={giftBusyId === b.id || busyId === b.id || !(giftCodeByBill[b.id] || "").trim()}
+                              className="px-2.5 py-1.5 text-[10px] uppercase tracking-wider border border-border-light text-ivory-dim hover:border-gold hover:text-gold transition-colors disabled:opacity-50 inline-flex items-center gap-1"
                             >
-                              <Ban size={11} />
+                              {giftBusyId === b.id ? <Loader2 size={10} className="animate-spin" /> : null}
+                              Apply card
                             </button>
-                          </>
-                        )}
-
-                        <a
-                          href={`/receipts/${b.id}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          title="Open the receipt"
-                          className="px-2 py-1.5 border border-border-light text-ivory-dim hover:border-gold hover:text-gold transition-colors inline-flex items-center"
-                        >
-                          <Printer size={11} />
-                        </a>
-
-                        {isPaid && b.pointsEarned > 0 && (
-                          <span className="flex-1 text-[10px] text-success inline-flex items-center justify-end gap-1">
-                            <RotateCcw size={10} />+{b.pointsEarned} pts
-                          </span>
+                          </div>
                         )}
                       </div>
                     )}

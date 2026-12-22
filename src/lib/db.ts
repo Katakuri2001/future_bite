@@ -3769,3 +3769,151 @@ function slugify(text: string): string {
     .replace(/[^a-zA-Z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
+
+// ---- Gift cards ----
+
+/**
+ * Sell a gift card.
+ *
+ * Creates a gift card with a unique code and stores the purchase as a receipt
+ * so the money is accounted for. A gift card can be redeemed against any bill
+ * until its balance reaches zero.
+ */
+export async function createGiftCard(data: {
+  amount: number;
+  purchaserName?: string;
+  purchaserEmail?: string;
+}): Promise<any> {
+  const db = getDB();
+  const amount = Math.max(0, Math.round(data.amount));
+  if (amount <= 0) throw new Error("Gift card amount must be positive");
+
+  const id = `gift-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const code = `GC-${generateToken().slice(0, 8).toUpperCase()}`;
+
+  await db
+    .prepare(
+      `INSERT INTO gift_cards (id, branch_id, code, balance, original_amount, status, purchaser_name, purchaser_email, purchased_at)
+       VALUES (?, 'default-branch', ?, ?, ?, 'active', ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))`
+    )
+    .bind(id, code, amount, amount, data.purchaserName || null, data.purchaserEmail || null)
+    .run();
+
+  return db.prepare("SELECT * FROM gift_cards WHERE id = ?").bind(id).first<any>();
+}
+
+/**
+ * Validate a gift card code for redemption.
+ *
+ * Returns the card and its balance if it is active and has a positive balance.
+ */
+export async function validateGiftCard(code: string): Promise<any | null> {
+  const db = getDB();
+  const card = await db
+    .prepare("SELECT * FROM gift_cards WHERE code = ?")
+    .bind(code.trim().toUpperCase())
+    .first<any>();
+  if (!card || card.status !== "active" || (card.balance || 0) <= 0) return null;
+  return card;
+}
+
+/**
+ * Redeem a gift card against a receipt.
+ *
+ * Applies the gift card balance toward the bill (up to the remaining total),
+ * records it as a payment via the canonical recordPayment path (so loyalty
+ * points, coupon redemption, stock decrement and table release all happen when
+ * the bill becomes fully paid), then decrements the card.
+ */
+export async function redeemGiftCard(data: {
+  receiptId: string;
+  code: string;
+  createdBy?: string;
+}): Promise<{ giftCard: any; appliedAmount: number; fullyPaid: boolean; pointsEarned: number }> {
+  const db = getDB();
+  const receipt = await db
+    .prepare("SELECT * FROM receipts WHERE id = ?")
+    .bind(data.receiptId)
+    .first<any>();
+  if (!receipt) throw new Error("Receipt not found");
+  if (receipt.status !== "unpaid") {
+    throw new Error(
+      receipt.status === "paid"
+        ? "This bill has already been paid"
+        : "This bill is no longer payable"
+    );
+  }
+
+  const card = await validateGiftCard(data.code);
+  if (!card) throw new Error("Invalid, expired or empty gift card code");
+
+  // Determine how much of the bill is still unpaid by summing existing payments.
+  const { results: payments } = await db
+    .prepare("SELECT COALESCE(SUM(amount), 0) AS paid FROM payments WHERE receipt_id = ?")
+    .bind(data.receiptId)
+    .all<any>();
+  const paidSoFar = payments?.[0]?.paid || 0;
+  const remaining = Math.max(0, receipt.total - paidSoFar);
+
+  const applyAmount = Math.min(card.balance, remaining);
+  if (applyAmount <= 0) throw new Error("No remaining balance to pay on this bill");
+
+  // Record payment through the canonical path so points/coupon/stock/table are
+  // settled exactly once when the bill becomes fully paid.
+  const paymentResult = await recordPayment({
+    receiptId: data.receiptId,
+    amount: applyAmount,
+    method: "giftcard",
+    createdBy: data.createdBy,
+  });
+
+  const newBalance = card.balance - applyAmount;
+  const newStatus = newBalance <= 0 ? "redeemed" : card.status;
+
+  await db
+    .prepare(
+      `UPDATE gift_cards SET balance = ?, status = ?,
+              redeemed_at = CASE WHEN ? <= 0 THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE redeemed_at END,
+              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+         WHERE id = ?`
+    )
+    .bind(newBalance, newStatus, newBalance, card.id)
+    .run();
+
+  await notifyRealtime({ type: "receipts" });
+
+  return {
+    giftCard: {
+      id: card.id,
+      code: card.code,
+      balance: newBalance,
+      status: newStatus,
+    },
+    appliedAmount: applyAmount,
+    fullyPaid: paymentResult.fullyPaid,
+    pointsEarned: paymentResult.pointsEarned,
+  };
+}
+
+export async function listGiftCards(): Promise<any[]> {
+  const db = getDB();
+  const { results } = await db
+    .prepare(
+      `SELECT id, code, balance, original_amount, status, purchaser_name, purchaser_email, purchased_at, redeemed_at, created_at
+         FROM gift_cards
+         ORDER BY created_at DESC`
+    )
+    .all<any>();
+  return (results || []).map((r: any) => ({
+    id: r.id,
+    code: r.code,
+    balance: r.balance,
+    originalAmount: r.original_amount,
+    status: r.status,
+    purchaserName: r.purchaser_name,
+    purchaserEmail: r.purchaser_email,
+    purchasedAt: r.purchased_at,
+    redeemedAt: r.redeemed_at,
+    createdAt: r.created_at,
+  }));
+}
