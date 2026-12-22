@@ -48,7 +48,8 @@ export default function RegisterPage() {
       });
       const data = await res.json();
       if (data.success) {
-        localStorage.setItem("token", data.data.token);
+        // Session is stored in an httpOnly cookie; never persist the token in JS.
+        localStorage.removeItem("token");
         localStorage.setItem("user", JSON.stringify(data.data.user));
 
         // Role-based redirect

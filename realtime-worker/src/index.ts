@@ -52,11 +52,14 @@ export default {
       });
     }
 
-    // WebSocket endpoint for browsers: wss://<worker>/ws?token=<sessionToken>
+    // WebSocket endpoint for browsers: wss://<worker>/ws?token=<ticket>
+    // Accepts a short-lived ws-ticket (preferred, issued by /api/auth/ws-ticket)
+    // or a legacy session token for backward compatibility.
     if (request.method === "GET" && url.pathname === "/ws") {
       const token = url.searchParams.get("token") || "";
-      const session = await env.SESSIONS.get(`session:${token}`);
-      if (!session && !env.LOCAL_MODE) {
+      const session = token ? await env.SESSIONS.get(`session:${token}`) : null;
+      const wsTicket = !session && token ? await env.SESSIONS.get(`ws-ticket:${token}`) : null;
+      if (!session && !wsTicket && !env.LOCAL_MODE) {
         return new Response("unauthorized", { status: 401, headers: corsHeaders() });
       }
       const id = env.ORDER_MANAGER.idFromName("global");

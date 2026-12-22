@@ -74,11 +74,6 @@ export default function POSWorkspace() {
   const [authorized, setAuthorized] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      router.push("/login");
-      return;
-    }
     let cancelled = false;
     (async () => {
       try {

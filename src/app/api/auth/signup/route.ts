@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
 
   const res = NextResponse.json({
     success: true,
-    data: { user: sanitizeUser(user), token },
+    data: { user: sanitizeUser(user) },
   });
   res.cookies.set("token", token, sessionCookieOptions(SESSION_MAX_AGE_SECONDS));
   return res;

@@ -93,10 +93,6 @@ export default function ReceiptsPage() {
     let cancelled = false;
     (async () => {
       try {
-        if (!localStorage.getItem("token")) {
-          if (!cancelled) setRoleState("anonymous");
-          return;
-        }
         const res = await fetch("/api/auth/me");
         const json = await res.json();
         if (cancelled) return;

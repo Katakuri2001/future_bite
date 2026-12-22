@@ -19,12 +19,6 @@ export default function KitchenLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      router.push("/login");
-      return;
-    }
-
     let cancelled = false;
     (async () => {
       try {

@@ -26,10 +26,6 @@ export default function WaiterLayout({
   const [role, setRole] = useState<UserRole | null>(null);
 
   useEffect(() => {
-    if (!localStorage.getItem("token")) {
-      router.push("/login");
-      return;
-    }
     let cancelled = false;
     (async () => {
       try {

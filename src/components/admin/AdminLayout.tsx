@@ -21,16 +21,8 @@ export default function AdminLayout({
   const [isCollapsed, toggleCollapsed] = useSidebarCollapsed();
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      router.push("/login");
-      return;
-    }
-
     let cancelled = false;
-    // Verify the server-side session and fetch the real role (the httpOnly
-    // cookie is sent automatically). Previously this only checked that a
-    // token existed in localStorage.
+    // Verify the server-side session via the httpOnly cookie and fetch role.
     (async () => {
       try {
         const res = await fetch("/api/auth/me");
