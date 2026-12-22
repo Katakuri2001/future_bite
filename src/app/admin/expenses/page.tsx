@@ -42,8 +42,7 @@ export default function AdminExpensesPage() {
   };
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data fetch
-    void load();
+    void load(); // eslint-disable-line react-hooks/set-state-in-effect -- initial data fetch
   }, []);
 
   async function create(e: React.FormEvent) {
@@ -106,7 +105,7 @@ export default function AdminExpensesPage() {
         <form onSubmit={create} className="bg-surface border border-border/50 p-4 mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
           <label className="block">
             <span className="block text-[10px] tracking-[0.15em] uppercase text-ivory-dim mb-1.5">Category</span>
-            <select value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value as any }))} className="w-full bg-bg border border-border-light text-ivory px-3 py-2 text-sm focus:border-gold focus:outline-none">
+            <select value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value as typeof CATEGORIES[number] }))} className="w-full bg-bg border border-border-light text-ivory px-3 py-2 text-sm focus:border-gold focus:outline-none">
               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>

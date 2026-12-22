@@ -80,7 +80,7 @@ export default function ReceiptsPanel() {
   // Loading is set by the initial state and by the scope buttons, not here —
 // setting it in the effect body cascades an extra render.
 useEffect(() => {
-  load(scope);
+  load(scope); // eslint-disable-line react-hooks/set-state-in-effect -- load on scope change
 }, [scope, load]);
 
   // A bill raised at another till, or paid here, should appear without a

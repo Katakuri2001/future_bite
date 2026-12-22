@@ -66,6 +66,7 @@ export default function Gallery() {
             transition={{ duration: 0.3 }}
             onClick={() => setSelected(null)}
             role="dialog"
+            aria-modal="true"
             aria-label="Image lightbox"
           >
             <button

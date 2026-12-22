@@ -378,7 +378,7 @@ export default function KitchenIngredients() {
       )}
 
       {showAdd && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="Add ingredient" onKeyDown={(e) => { if (e.key === "Escape") setShowAdd(false); }}>
           <form onSubmit={handleAdd} className="bg-surface border border-border/50 w-full max-w-md">
             <div className="flex items-center justify-between p-5 border-b border-border/50">
               <h2 className="text-sm font-bold text-ivory uppercase tracking-[0.15em]">

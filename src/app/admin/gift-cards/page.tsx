@@ -39,8 +39,7 @@ export default function AdminGiftCardsPage() {
   };
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data fetch
-    void load();
+    void load(); // eslint-disable-line react-hooks/set-state-in-effect -- initial data fetch
   }, []);
 
   async function create(e: React.FormEvent) {

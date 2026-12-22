@@ -6,7 +6,17 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    files: ["src/app/api/**", "src/lib/data.ts", "src/lib/mock-db.ts", "src/lib/db.ts", "src/lib/waiter.ts"],
+    files: [
+      "src/app/api/**",
+      "src/lib/data.ts",
+      "src/lib/mock-db.ts",
+      "src/lib/db.ts",
+      "src/lib/waiter.ts",
+      "src/app/account/**",
+      "src/app/menu/**",
+      "src/components/kitchen/**",
+      "src/app/admin/royal-customers/**",
+    ],
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
     },

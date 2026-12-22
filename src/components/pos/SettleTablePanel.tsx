@@ -101,7 +101,7 @@ export default function SettleTablePanel({
   }, []);
 
   useEffect(() => {
-    loadTables();
+    loadTables(); // eslint-disable-line react-hooks/set-state-in-effect -- initial load
   }, [loadTables]);
 
   // Debounced search: the cashier is typing a name, not pasting a query.

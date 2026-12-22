@@ -70,7 +70,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   // Read from storage after mount so SSR and the first client render agree.
   useEffect(() => {
-    setItems(loadCart());
+    setItems(loadCart()); // eslint-disable-line react-hooks/set-state-in-effect -- hydrate from localStorage
     setHydrated(true);
   }, []);
 

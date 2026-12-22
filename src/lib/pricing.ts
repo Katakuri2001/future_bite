@@ -49,14 +49,18 @@ function resolveAddons(
     throw new AddonError("Addons must be an array");
   }
 
-  return requested.map((entry: any) => {
+  return requested.map((entry: unknown) => {
     // Only an id may come from the client. Anything price-shaped is ignored on
     // purpose, so a caller cannot smuggle a price through an unexpected key.
-    if (!entry || typeof entry !== "object" || typeof entry.id !== "string" || !entry.id) {
+    if (!entry || typeof entry !== "object") {
+      throw new AddonError("Each addon needs an id");
+    }
+    const e = entry as Record<string, unknown>;
+    if (typeof e.id !== "string" || !e.id) {
       throw new AddonError("Each addon needs an id");
     }
 
-    const quantity = entry.quantity ?? 1;
+    const quantity = (typeof e.quantity === "number" ? e.quantity : 1);
     if (
       typeof quantity !== "number" ||
       !Number.isInteger(quantity) ||
@@ -68,9 +72,9 @@ function resolveAddons(
       );
     }
 
-    const known = catalogue.get(entry.id);
+    const known = catalogue.get(e.id);
     if (!known) {
-      throw new AddonError(`Unknown addon: ${entry.id}`);
+      throw new AddonError(`Unknown addon: ${e.id}`);
     }
 
     return { ...known, quantity };

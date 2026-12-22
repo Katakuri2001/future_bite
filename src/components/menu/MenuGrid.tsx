@@ -48,7 +48,7 @@ export default function MenuGrid() {
         if (cancelled) return;
         setItems(data.items || data.data?.items || []);
         setCategories(data.categories || data.data?.categories || []);
-      } catch (e: any) {
+      } catch {
         if (!cancelled) {
           setError(
             "The menu is unavailable right now. Please refresh or call us to order."

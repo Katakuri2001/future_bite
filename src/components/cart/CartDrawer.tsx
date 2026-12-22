@@ -27,6 +27,7 @@ export default function CartDrawer() {
 
       <aside
         role="dialog"
+        aria-modal="true"
         aria-label="Your order"
         className="relative w-full max-w-md bg-surface border-l border-border-light flex flex-col h-full"
       >

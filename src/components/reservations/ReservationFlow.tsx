@@ -96,10 +96,12 @@ export default function ReservationFlow() {
   // availability rather than yesterday's answer.
   useEffect(() => {
     if (!date || !time) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset when no slot selected
       setTables([]);
       return;
     }
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading flag before async fetch
     setLoadingTables(true);
     (async () => {
       try {

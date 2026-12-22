@@ -27,7 +27,7 @@ export default function RoyalCustomersPage() {
   const TIERS = ["Bronze", "Silver", "Gold", "Diamond"];
 
   useEffect(() => {
-    fetchCustomers();
+    fetchCustomers(); // eslint-disable-line react-hooks/set-state-in-effect -- initial data fetch
   }, []);
 
   return (
