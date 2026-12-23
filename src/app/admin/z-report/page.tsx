@@ -53,7 +53,7 @@ export default function AdminZReportPage() {
     }
   };
 
-  useEffect(() => { void load(date); }, [date]);
+  useEffect(() => { void load(date); }, [date]); // eslint-disable-line react-hooks/set-state-in-effect -- load on date change
 
   const s = report?.summary;
 

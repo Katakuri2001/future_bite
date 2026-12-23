@@ -21,13 +21,14 @@ type Options = {
  */
 export function useDialogA11y({ open, onClose, containerRef, initialFocus = true }: Options) {
   const previousFocus = useRef<HTMLElement | null>(null);
-  const wasOpen = useRef(false);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
-    wasOpen.current = true;
     if (!previousFocus.current) {
       previousFocus.current =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -80,7 +81,6 @@ export function useDialogA11y({ open, onClose, containerRef, initialFocus = true
       // Restore focus when the dialog closes (open -> false) or unmounts.
       const prev = previousFocus.current;
       previousFocus.current = null;
-      wasOpen.current = false;
       if (prev && document.contains(prev)) {
         // Defer so the closing render settles (esp. when unmounting).
         window.requestAnimationFrame(() => {

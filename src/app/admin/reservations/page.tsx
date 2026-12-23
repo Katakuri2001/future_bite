@@ -66,7 +66,7 @@ export default function AdminReservationsPage() {
   };
 
   useEffect(() => {
-    void load();
+    void load(); // eslint-disable-line react-hooks/set-state-in-effect -- initial load
   }, []);
 
   async function applyStatus(reservation: Reservation, status: ReservationStatus, override = false) {

@@ -1,5 +1,4 @@
 import { getDB } from "./shared";
-import { nextCounter } from "./counters";
 
 export async function getAnalytics(): Promise<any> {
   const today = new Date().toISOString().slice(0, 10);

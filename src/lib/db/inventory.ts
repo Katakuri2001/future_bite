@@ -1,4 +1,4 @@
-import { getDB, notifyRealtime } from "./shared";
+import { getDB } from "./shared";
 
 export async function getRecipe(dishId: string): Promise<any[]> {
   const db = getDB();

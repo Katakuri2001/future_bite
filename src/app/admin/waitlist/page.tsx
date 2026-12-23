@@ -56,7 +56,7 @@ export default function AdminWaitlistPage() {
   };
 
   useEffect(() => {
-    void load();
+    void load(); // eslint-disable-line react-hooks/set-state-in-effect -- initial load
   }, []);
 
   async function seat(id: string, override = false) {

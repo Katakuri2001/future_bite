@@ -1,6 +1,5 @@
 import { getDB, generateToken, notifyRealtime } from "./shared";
 import { recordPayment } from "./receipts";
-import type { DbGiftCard, DbGiftCardEvent } from "./types";
 
 async function recordGiftCardEvent(data: {
   giftCardId: string;
