@@ -309,6 +309,8 @@ export async function settleExistingOrder(data: {
     grossSubtotal,
     discount
   );
+  const deliveryFee = Math.max(0, parseInt(order.delivery_fee) || 0);
+  const fullTotal = total + deliveryFee;
 
   const settledAt = new Date().toISOString();
   const updated = await db
@@ -323,7 +325,7 @@ export async function settleExistingOrder(data: {
       subtotal,
       tax,
       serviceCharge,
-      total,
+      fullTotal,
       discount,
       appliedCoupon?.code ?? order.coupon_code ?? null,
       customerId,
@@ -358,7 +360,8 @@ export async function settleExistingOrder(data: {
     couponCode: appliedCoupon?.code ?? null,
     tax,
     serviceCharge,
-    total,
+    deliveryFee,
+    total: fullTotal,
     paymentMethod: data.paymentMethod || "cash",
     receiptType: data.receiptType || "e",
     createdBy: data.createdBy || "",
@@ -390,7 +393,7 @@ export async function settleExistingOrder(data: {
       appliedCoupon?.code ?? null,
       tax,
       serviceCharge,
-      total,
+      fullTotal,
       receipt.paymentMethod,
       receipt.receiptType,
       receipt.createdBy
@@ -403,7 +406,7 @@ export async function settleExistingOrder(data: {
     if (appliedCoupon) {
       await redeemCoupon(customerId, appliedCoupon.code);
     }
-    await awardLoyaltyPoints(customerId, total, order.id, order.order_number);
+    await awardLoyaltyPoints(customerId, fullTotal, order.id, order.order_number);
   }
 
   // Decrement stock for every dish that has a recipe link.
@@ -511,6 +514,8 @@ export async function issueTableBill(data: {
     grossSubtotal,
     discount
   );
+  const deliveryFee = Math.max(0, parseInt(order.delivery_fee) || 0);
+  const fullTotal = total + deliveryFee;
 
   const splitCount = Math.max(1, Math.min(10, data.splitCount || 1));
 
@@ -518,11 +523,11 @@ export async function issueTableBill(data: {
 
   // Split the total into N shares. The first N-1 get floor(total/N); the last
   // gets the remainder, so the shares always sum to the total exactly.
-  const baseShare = Math.floor(total / splitCount);
+  const baseShare = Math.floor(fullTotal / splitCount);
   const shares: number[] = [];
   for (let i = 0; i < splitCount; i++) {
     if (i === splitCount - 1) {
-      shares.push(total - baseShare * (splitCount - 1));
+      shares.push(fullTotal - baseShare * (splitCount - 1));
     } else {
       shares.push(baseShare);
     }
@@ -537,7 +542,7 @@ export async function issueTableBill(data: {
   for (let i = 0; i < splitCount; i++) {
     const isLast = i === splitCount - 1;
     const shareTotal = isLast
-      ? total - baseShare * (splitCount - 1)
+      ? fullTotal - baseShare * (splitCount - 1)
       : baseShare;
 
     const shareSubtotal = isLast
@@ -641,7 +646,7 @@ export async function issueTableBill(data: {
         subtotal,
         tax,
         serviceCharge,
-        total,
+        fullTotal,
         discount,
         appliedCoupon?.code ?? null,
         customerId,
@@ -711,22 +716,61 @@ export async function recordPayment(data: {
 
   const tipAmount = Math.max(0, Math.round(data.tipAmount || 0));
 
+  // How much has been paid so far (before this payment)?
+  const paidRow = await db
+    .prepare("SELECT COALESCE(SUM(amount), 0) AS paid FROM payments WHERE receipt_id = ?")
+    .bind(data.receiptId)
+    .first<any>();
+  const paidBefore = paidRow?.paid || 0;
+  const remaining = Math.max(0, receipt.total - paidBefore);
+  if (remaining <= 0) {
+    // Already fully paid by prior payments but receipt status lags; treat as paid.
+    throw new Error("This bill has already been paid");
+  }
+
+  // Cap to remaining to avoid accidental over-recording on duplicate submissions.
+  const appliedAmount = Math.min(amount, remaining);
+
   const paymentId = `pay-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  await db
+  // Insert payment only while the receipt is still unpaid and not already fully
+  // paid (guards concurrent settlement / duplicate submissions).
+  const ins = await db
     .prepare(
       `INSERT INTO payments (id, branch_id, receipt_id, amount, method, created_by)
-       VALUES (?, 'default-branch', ?, ?, ?, ?)`
+       SELECT ?, 'default-branch', ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM receipts WHERE id = ? AND status = 'unpaid')
+          AND (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE receipt_id = ?) < (SELECT total FROM receipts WHERE id = ?)`
     )
-    .bind(paymentId, data.receiptId, amount, data.method, data.createdBy || null)
+    .bind(
+      paymentId,
+      data.receiptId,
+      appliedAmount,
+      data.method,
+      data.createdBy || null,
+      data.receiptId,
+      data.receiptId,
+      data.receiptId
+    )
     .run();
+  const inserted = ((ins as any)?.meta?.changes ?? 1) as number;
+  if (inserted === 0) {
+    const latest = await db
+      .prepare("SELECT status FROM receipts WHERE id = ?")
+      .bind(data.receiptId)
+      .first<any>();
+    if (latest?.status === "paid") {
+      throw new Error("This bill has already been paid");
+    }
+    throw new Error("This bill is no longer payable");
+  }
 
-  // Record a tip, if any.
+  // Record a tip, if any (only after the payment was accepted).
   if (tipAmount > 0) {
     const tipId = `tip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     await db
       .prepare(
         `INSERT INTO tips (id, branch_id, receipt_id, amount, created_by)
-         VALUES (?, 'default-branch', ?, ?, ?, ?)`
+         VALUES (?, 'default-branch', ?, ?, ?)`
       )
       .bind(tipId, data.receiptId, tipAmount, data.createdBy || null)
       .run();
@@ -737,7 +781,7 @@ export async function recordPayment(data: {
     .prepare("SELECT COALESCE(SUM(amount), 0) AS paid FROM payments WHERE receipt_id = ?")
     .bind(data.receiptId)
     .all<any>();
-  const paidSoFar = payments?.[0]?.paid || amount;
+  const paidSoFar = payments?.[0]?.paid || appliedAmount;
 
   const fullyPaid = paidSoFar >= receipt.total;
 
@@ -745,58 +789,73 @@ export async function recordPayment(data: {
   let pointsBalance: number | null = null;
 
   if (fullyPaid) {
-    // Points and coupon settle now, not before — partial payments do not mint.
-    const customerId = await orderCustomerId(receipt.order_id);
-    if (customerId) {
-      if (receipt.coupon_code) {
-        await redeemCoupon(customerId, receipt.coupon_code);
-      }
-      pointsBalance = await awardLoyaltyPointsReturningBalance(
-        customerId,
-        receipt.total,
-        receipt.order_id,
-        receipt.order_number
-      );
-      pointsEarned = pointsForAmount(receipt.total);
-    }
-
+    // Claim settlement atomically. Only the winner runs side effects, preventing
+    // double-awarded points / double-decremented stock on concurrent calls.
     const paidAt = new Date().toISOString();
-    await db.batch([
-      db
-        .prepare(
-          `UPDATE receipts SET status = 'paid', paid_at = ?, payment_method = ?,
-                  points_earned = ?, points_balance = ?
-            WHERE id = ?`
-        )
-        .bind(paidAt, data.method, pointsEarned, pointsBalance, receipt.id),
-      db
-        .prepare(
-          `UPDATE orders SET payment_status = 'paid', status = 'completed',
-                  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-            WHERE id = ?`
-        )
-        .bind(receipt.order_id),
-      db
-        .prepare(
-          `UPDATE kitchen_orders SET status = 'completed',
-                  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-            WHERE order_id = ?`
-        )
-        .bind(receipt.order_id),
-    ]);
+    const claim = await db
+      .prepare(
+        `UPDATE receipts SET status = 'paid', paid_at = ?, payment_method = ?
+          WHERE id = ? AND status = 'unpaid'`
+      )
+      .bind(paidAt, data.method, receipt.id)
+      .run();
+    const claimed = ((claim as any)?.meta?.changes ?? 0) as number;
 
-    await setTableStatusByNumber(
-      await (async () => {
-        const r = await db
-          .prepare("SELECT table_number FROM orders WHERE id = ?")
-          .bind(receipt.order_id)
-          .first<any>();
-        return r?.table_number;
-      })(),
-      "available"
-    );
+    if (claimed > 0) {
+      // Points and coupon settle now, not before — partial payments do not mint.
+      const customerId = await orderCustomerId(receipt.order_id);
+      if (customerId) {
+        if (receipt.coupon_code) {
+          await redeemCoupon(customerId, receipt.coupon_code);
+        }
+        pointsBalance = await awardLoyaltyPointsReturningBalance(
+          customerId,
+          receipt.total,
+          receipt.order_id,
+          receipt.order_number
+        );
+        pointsEarned = pointsForAmount(receipt.total);
+      }
 
-    await decrementStockForOrder(receipt.order_id, receipt.order_number);
+      await db.batch([
+        db
+          .prepare(
+            `UPDATE receipts SET points_earned = ?, points_balance = ?
+              WHERE id = ?`
+          )
+          .bind(pointsEarned, pointsBalance, receipt.id),
+        db
+          .prepare(
+            `UPDATE orders SET payment_status = 'paid', status = 'completed',
+                    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+              WHERE id = ?`
+          )
+          .bind(receipt.order_id),
+        db
+          .prepare(
+            `UPDATE kitchen_orders SET status = 'completed',
+                    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+              WHERE order_id = ?`
+          )
+          .bind(receipt.order_id),
+      ]);
+
+      const orderRow = await db
+        .prepare("SELECT table_number FROM orders WHERE id = ?")
+        .bind(receipt.order_id)
+        .first<any>();
+      await setTableStatusByNumber(orderRow?.table_number, "available");
+
+      await decrementStockForOrder(receipt.order_id, receipt.order_number);
+    } else {
+      // Another concurrent call settled first. Do not run side effects.
+      const settled = await db
+        .prepare("SELECT points_earned, points_balance, status FROM receipts WHERE id = ?")
+        .bind(receipt.id)
+        .first<any>();
+      pointsEarned = settled?.points_earned || 0;
+      pointsBalance = settled?.points_balance ?? null;
+    }
   }
 
   await notifyRealtime({ type: "receipts" });

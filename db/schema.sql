@@ -191,6 +191,11 @@ CREATE INDEX IF NOT EXISTS idx_orders_type ON orders(order_type);
 -- Delivery tracking timestamp (migration 016)
 ALTER TABLE orders ADD COLUMN delivery_status_updated_at TEXT;
 
+-- Refund metadata (migration 008)
+ALTER TABLE orders ADD COLUMN refunded_at TEXT;
+ALTER TABLE orders ADD COLUMN refunded_by TEXT;
+ALTER TABLE orders ADD COLUMN refund_reason TEXT;
+
 -- =============================================
 -- ORDER ITEMS
 -- =============================================
@@ -341,12 +346,23 @@ CREATE TABLE IF NOT EXISTS receipts (
   customer_name TEXT,
   table_number INTEGER,
   subtotal INTEGER NOT NULL DEFAULT 0,
+  discount INTEGER NOT NULL DEFAULT 0,
+  coupon_code TEXT,
   tax INTEGER NOT NULL DEFAULT 0,
   service_charge INTEGER NOT NULL DEFAULT 0,
   total INTEGER NOT NULL DEFAULT 0,
   payment_method TEXT DEFAULT 'cash',  -- cash|card|qr
   receipt_type TEXT DEFAULT 'e',       -- e|physical
   created_by TEXT,
+  -- Lifecycle (migration 006): unpaid|paid|void. Existing receipts were paid.
+  status TEXT NOT NULL DEFAULT 'paid',
+  billed_at TEXT,
+  paid_at TEXT,
+  issued_by TEXT,
+  voided_at TEXT,
+  void_reason TEXT,
+  points_earned INTEGER NOT NULL DEFAULT 0,
+  points_balance INTEGER,
   created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   FOREIGN KEY (branch_id) REFERENCES branches(id),
   FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL
@@ -354,13 +370,44 @@ CREATE TABLE IF NOT EXISTS receipts (
 CREATE INDEX IF NOT EXISTS idx_receipts_created ON receipts(created_at);
 CREATE INDEX IF NOT EXISTS idx_receipts_branch ON receipts(branch_id);
 CREATE INDEX IF NOT EXISTS idx_receipts_order ON receipts(order_id);
+CREATE INDEX IF NOT EXISTS idx_receipts_status_table ON receipts(status, table_number);
+CREATE INDEX IF NOT EXISTS idx_receipts_table ON receipts(table_number, created_at);
 
--- A coupon reduces the bill before tax, so the receipt has to record that it
--- happened. Historic receipts carried no discount, so 0 is the truthful
--- default rather than a placeholder.
-ALTER TABLE receipts ADD COLUMN discount INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE receipts ADD COLUMN coupon_code TEXT;
-CREATE INDEX IF NOT EXISTS idx_receipts_table ON receipts(table_number);
+-- =============================================
+-- PAYMENTS (partial/full payments against a receipt, migration 012/014)
+-- =============================================
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL DEFAULT 'default-branch',
+  receipt_id TEXT NOT NULL,
+  amount INTEGER NOT NULL,            -- kyat
+  method TEXT NOT NULL DEFAULT 'cash', -- cash|card|qr|giftcard
+  tip_amount INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT,
+  created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  FOREIGN KEY (branch_id) REFERENCES branches(id),
+  FOREIGN KEY (receipt_id) REFERENCES receipts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_payments_receipt ON payments(receipt_id);
+
+-- =============================================
+-- REFUNDS (migration 008)
+-- =============================================
+CREATE TABLE IF NOT EXISTS refunds (
+  id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL DEFAULT 'default-branch',
+  order_id TEXT NOT NULL,
+  receipt_id TEXT,
+  amount INTEGER NOT NULL,            -- kyat, the total refunded
+  reason TEXT,
+  created_by TEXT,
+  created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  FOREIGN KEY (branch_id) REFERENCES branches(id),
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+  FOREIGN KEY (receipt_id) REFERENCES receipts(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_refunds_order ON refunds(order_id);
+CREATE INDEX IF NOT EXISTS idx_refunds_created ON refunds(created_at);
 
 -- =============================================
 -- WAITLIST (guests who arrive when no table is free)
@@ -534,8 +581,6 @@ CREATE INDEX IF NOT EXISTS idx_gift_card_events_created ON gift_card_events(crea
 
 
 -- Tips (migration 014)
-ALTER TABLE payments ADD COLUMN tip_amount INTEGER NOT NULL DEFAULT 0;
-
 CREATE TABLE IF NOT EXISTS tips (
   id TEXT PRIMARY KEY,
   branch_id TEXT NOT NULL DEFAULT 'default-branch',

@@ -152,15 +152,25 @@ export async function redeemGiftCard(data: {
       createdBy: data.createdBy,
     });
   } catch (e) {
-    // Restore reserved balance if payment recording failed.
-    await db
-      .prepare(
-        `UPDATE gift_cards SET balance = balance + ?, status = 'active',
-                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-           WHERE id = ?`
-      )
-      .bind(applyAmount, card.id)
-      .run();
+    // Only restore the reserved balance if no payment row was actually recorded.
+    // Restoring blindly after a mid-flow failure would leave a recorded payment
+    // AND return funds to the card (money mismatch).
+    const paidRow = await db
+      .prepare("SELECT COALESCE(SUM(amount), 0) AS paid FROM payments WHERE receipt_id = ?")
+      .bind(data.receiptId)
+      .first<any>();
+    const paidAfter = paidRow?.paid || 0;
+    if (paidAfter <= paidSoFar) {
+      await db
+        .prepare(
+          `UPDATE gift_cards SET balance = balance + ?, status = 'active',
+                  redeemed_at = CASE WHEN balance + ? > 0 THEN NULL ELSE redeemed_at END,
+                  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+             WHERE id = ?`
+        )
+        .bind(applyAmount, applyAmount, card.id)
+        .run();
+    }
     throw e;
   }
 

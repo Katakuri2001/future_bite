@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
 
   try {
 
-  const [profile, coupons, orders, reservations, pointsToNext, events] =
+  const [profile, coupons, orders, reservations, eventsResult, totalsResult] =
     await Promise.all([
       db
         .prepare(
@@ -153,9 +153,9 @@ export async function GET(request: NextRequest) {
         points,
         nextCouponAt,
         progressToNext,
-        lifetimeEarned: (pointsToNext as any)?.earned || 0,
-        lifetimeRedeemed: (pointsToNext as any)?.redeemed || 0,
-        events: (events.results || []).map((e: any) => ({
+        lifetimeEarned: (totalsResult as any)?.earned || 0,
+        lifetimeRedeemed: (totalsResult as any)?.redeemed || 0,
+        events: ((eventsResult as any)?.results || []).map((e: any) => ({
           pointsEarned: e.points_earned,
           couponCode: e.coupon_code,
           reason: e.reason,
