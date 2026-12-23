@@ -183,8 +183,8 @@ export async function createPaidSale(data: any): Promise<{
     ),
     db
       .prepare(
-        `INSERT INTO receipts (id, branch_id, receipt_no, order_id, order_number, customer_name, table_number, subtotal, discount, coupon_code, tax, service_charge, total, payment_method, receipt_type, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO receipts (id, branch_id, receipt_no, order_id, order_number, customer_name, table_number, subtotal, discount, coupon_code, tax, service_charge, delivery_fee, total, payment_method, receipt_type, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         receipt.id,
@@ -199,6 +199,7 @@ export async function createPaidSale(data: any): Promise<{
         appliedCoupon?.code ?? null,
         tax,
         serviceCharge,
+        deliveryFee,
         fullTotal,
         receipt.paymentMethod,
         receipt.receiptType,
@@ -378,8 +379,8 @@ export async function settleExistingOrder(data: {
 
   await db
     .prepare(
-      `INSERT INTO receipts (id, branch_id, receipt_no, order_id, order_number, customer_name, table_number, subtotal, discount, coupon_code, tax, service_charge, total, payment_method, receipt_type, created_by)
-       VALUES (?, 'default-branch', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO receipts (id, branch_id, receipt_no, order_id, order_number, customer_name, table_number, subtotal, discount, coupon_code, tax, service_charge, delivery_fee, total, payment_method, receipt_type, created_by)
+       VALUES (?, 'default-branch', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       receipt.id,
@@ -393,6 +394,7 @@ export async function settleExistingOrder(data: {
       appliedCoupon?.code ?? null,
       tax,
       serviceCharge,
+      deliveryFee,
       fullTotal,
       receipt.paymentMethod,
       receipt.receiptType,
@@ -557,6 +559,9 @@ export async function issueTableBill(data: {
     const shareDiscount = isLast
       ? discount - Math.round(discount / splitCount) * (splitCount - 1)
       : Math.round(discount / splitCount);
+    const shareDelivery = isLast
+      ? deliveryFee - Math.round(deliveryFee / splitCount) * (splitCount - 1)
+      : Math.round(deliveryFee / splitCount);
 
     const receiptNo = await nextUniqueNumber(
       "receipt",
@@ -606,9 +611,9 @@ export async function issueTableBill(data: {
           `INSERT INTO receipts
              (id, branch_id, receipt_no, order_id, order_number, customer_name,
               table_number, subtotal, discount, coupon_code, tax, service_charge,
-              total, payment_method, receipt_type, created_by, status,
+              delivery_fee, total, payment_method, receipt_type, created_by, status,
               billed_at, issued_by)
-           VALUES (?, 'default-branch', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, ?)`
+           VALUES (?, 'default-branch', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, ?)`
         )
         .bind(
           receipt.id,
@@ -622,6 +627,7 @@ export async function issueTableBill(data: {
           i === 0 ? appliedCoupon?.code ?? null : null,
           shareTax,
           shareService,
+          shareDelivery,
           shareTotal,
           "cash",
           receipt.receiptType,
@@ -1087,7 +1093,7 @@ export async function getReceipt(id: string): Promise<any | null> {
     pointsBalance: row.points_balance ?? null,
     orderType: orderMeta?.order_type || (row.table_number ? "dine-in" : "takeaway"),
     deliveryAddress: orderMeta?.delivery_address || null,
-    deliveryFee: orderMeta?.delivery_fee || 0,
+    deliveryFee: row.delivery_fee ?? orderMeta?.delivery_fee ?? 0,
     deliveryStatus: orderMeta?.delivery_status || null,
     refundedAt: orderMeta?.refunded_at || row.voided_at || null,
     refundReason: orderMeta?.refund_reason || row.void_reason || null,
@@ -1123,6 +1129,7 @@ export async function listReceipts(
     couponCode: r.coupon_code || null,
     tax: r.tax,
     serviceCharge: r.service_charge,
+    deliveryFee: r.delivery_fee || 0,
     total: r.total,
     paymentMethod: r.payment_method,
     receiptType: r.receipt_type,

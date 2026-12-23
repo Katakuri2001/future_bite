@@ -158,6 +158,7 @@ CREATE TABLE IF NOT EXISTS orders (
   subtotal INTEGER NOT NULL DEFAULT 0,
   tax INTEGER NOT NULL DEFAULT 0,
   service_charge INTEGER NOT NULL DEFAULT 0,
+  delivery_fee INTEGER NOT NULL DEFAULT 0,
   total INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'pending',  -- pending|accepted|preparing|plating|ready|served|completed|cancelled
   payment_status TEXT DEFAULT 'pending',   -- pending|paid|failed|refunded
