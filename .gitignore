@@ -19,7 +19,11 @@ frontend/dist/
 frontend/build/
 worker/dist/
 
-.github/
+# GitHub Actions (allow CI workflow only)
+.github/*
+!.github/workflows/
+.github/workflows/*
+!.github/workflows/ci.yml
 
 .data/
 .vercel

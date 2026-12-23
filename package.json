@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:smoke": "echo \"Smoke test placeholder: start 'npm run dev' then manually verify login (no token in response body), menu load, /admin redirect when logged out, and POS checkout. Install Playwright for automated browser smoke when ready.\"",
     "verify": "tsc --noEmit && vitest run",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
